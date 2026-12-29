@@ -11,8 +11,12 @@
     .game-wrapper { width: 100%; max-width: 1200px; background: #0b1929; border: 3px solid #38bdf8; border-radius: 18px; overflow: hidden; box-shadow: 0 20px 55px rgba(0,0,0,0.9); }
 
     /* Top Header */
-    .top-bar { background: linear-gradient(90deg, #071928, #0f2940, #071928); padding: 10px 20px; display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #1e4260; gap: 10px; flex-wrap: wrap; }
-    .top-bar h2 { margin: 0; font-size: 1.08rem; color: #facc15; letter-spacing: 0.8px; }
+    .top-bar { background: linear-gradient(90deg, #071928, #0f2940, #071928); padding: 16px 20px; display: flex; justify-content: center; align-items: center; border-bottom: 2px solid #1e4260; gap: 10px; flex-wrap: wrap; }
+    .top-bar h2 { position: relative; margin: 0; color: #fde047; font-family: 'Press Start 2P', monospace; font-size: clamp(0.75rem, 2vw, 1.12rem); line-height: 1.7; letter-spacing: 1px; text-align: center; text-shadow: 0 0 7px rgba(250, 204, 21, 0.8), 0 0 18px rgba(56, 189, 248, 0.45); }
+    .top-bar h2::before, .top-bar h2::after { content: '✦'; position: absolute; top: 50%; color: #38bdf8; font-family: 'Segoe UI', sans-serif; font-size: 1.35em; text-shadow: 0 0 10px rgba(56, 189, 248, 0.9); transform: translateY(-50%); }
+    .top-bar h2::before { right: calc(100% + 14px); }
+    .top-bar h2::after { left: calc(100% + 14px); }
+    @media (max-width: 560px) { .top-bar { padding: 12px 16px; } .top-bar h2::before { right: calc(100% + 7px); } .top-bar h2::after { left: calc(100% + 7px); } }
     .timer-pill { background: #dc2626; color: #fff; font-weight: 900; padding: 5px 16px; border-radius: 20px; font-size: 0.92rem; }
 
     /* 3D Viewport Container */
