@@ -151,11 +151,12 @@
 
     /* Battle Quiz & Decks */
     .battle-panel { display: none; }
-    .q-banner { background: #071928; padding: 11px 18px; border-top: 3px solid #facc15; border-bottom: 2px solid #1e4260; text-align: center; }
-    .q-banner h3 { margin: 0 0 4px; color: #facc15; font-size: 0.82rem; text-transform: uppercase; letter-spacing: 1px; }
-    .q-banner p { margin: 0; font-size: 1rem; font-weight: 600; line-height: 1.35; }
+    .q-banner { background: #071928; padding: 16px 22px 18px; border-top: 3px solid #facc15; border-bottom: 2px solid #1e4260; text-align: center; }
+    .q-banner h3 { margin: 0 0 8px; color: #facc15; font-size: 0.9rem; text-transform: uppercase; letter-spacing: 1px; }
+    .q-banner p { margin: 0 auto; max-width: 1050px; color: #fff; font-size: clamp(1.35rem, 2.4vw, 1.9rem); font-weight: 800; line-height: 1.4; }
 
     .decks-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; padding: 18px 20px; background: #0f2538; }
+    .answer-instruction { grid-column: 1 / -1; margin: -5px 0 -7px; color: #bae6fd; text-align: center; font-size: 0.95rem; font-weight: 700; }
     .deck-col { background: #081826; padding: 10px; border-radius: 12px; border: 2px solid #1e4260; }
     .deck-head { font-size: 0.78rem; font-weight: 800; color: #94a3b8; margin-bottom: 6px; display: flex; justify-content: space-between; }
     .ans-btn { width: 100%; text-align: left; background: #0f2538; color: #f8fafc; border: 2px solid #335b7a; padding: 8px 10px; margin-bottom: 6px; border-radius: 8px; cursor: pointer; font-size: 0.86rem; display: flex; align-items: center; gap: 8px; transition: 0.15s; }
@@ -324,6 +325,7 @@
     </div>
 
     <div class="decks-grid">
+      <p class="answer-instruction">Fastest correct answer attacks first</p>
       <div class="deck-col" style="border-color:#38bdf8;">
         <div class="deck-head"><span style="color:#38bdf8;">PLAYER 1 MOVES</span><span>Press 1 - 4</span></div>
         <div id="p1Deck"></div>
@@ -1404,7 +1406,7 @@
     document.getElementById("p1Stun").textContent = ""; document.getElementById("p2Stun").textContent = "";
 
     const qObj = questions[currentRound];
-    document.getElementById("qTitle").textContent = `ROUND ${currentRound + 1} — FASTEST CORRECT ANSWER ATTACKS FIRST!`;
+    document.getElementById("qTitle").textContent = `ROUND ${currentRound + 1}`;
     document.getElementById("qText").textContent = qObj.q;
 
     p1Choices = [...qObj.options].sort(() => Math.random() - 0.5);
