@@ -1059,9 +1059,12 @@
 
   let musicContext = null, musicMaster = null, musicTimer = null, musicEnabled = false;
   let musicStep = 0;
+  let musicMode = "battle";
   let damageCuePlayed = false;
   const battleMelody = [659.25, 0, 783.99, 0, 987.77, 783.99, 659.25, 0, 587.33, 0, 698.46, 0, 880, 698.46, 587.33, 0];
   const battleBass = [110, 110, 164.81, 110, 98, 98, 146.83, 98, 82.41, 82.41, 123.47, 82.41, 98, 98, 146.83, 98];
+  const victoryMelody = [783.99, 987.77, 1174.66, 1567.98, 1396.91, 1174.66, 987.77, 0, 880, 1174.66, 1396.91, 1760, 1567.98, 1396.91, 1174.66, 0];
+  const victoryBass = [196, 196, 246.94, 246.94, 146.83, 146.83, 196, 196, 220, 220, 293.66, 293.66, 196, 196, 246.94, 246.94];
 
   function playMusicNote(frequency, startTime, duration, wave, volume) {
     if (!musicContext || !musicMaster || !frequency) return;
@@ -1086,6 +1089,21 @@
     if (battleMelody[step]) playMusicNote(battleMelody[step], now, 0.16, "square", 0.075);
     if (step % 4 === 0) playMusicNote(55, now, 0.12, "sine", 0.2);
     musicStep++;
+  }
+
+  function playVictoryStep() {
+    if (!musicEnabled || !musicContext) return;
+    const step = musicStep % victoryMelody.length;
+    const now = musicContext.currentTime;
+    playMusicNote(victoryBass[step], now, 0.2, "triangle", 0.14);
+    if (victoryMelody[step]) playMusicNote(victoryMelody[step], now, 0.19, "square", 0.075);
+    if (step % 4 === 0) playMusicNote(victoryMelody[step] / 2, now, 0.16, "sine", 0.12);
+    musicStep++;
+  }
+
+  function playMusicStep() {
+    if (musicMode === "victory") playVictoryStep();
+    else playBattleStep();
   }
 
   function playAttackCue() {
@@ -1123,9 +1141,9 @@
     musicEnabled = enabled;
     if (enabled) {
       musicContext.resume().then(() => {
-        if (musicEnabled) playBattleStep();
+        if (musicEnabled) playMusicStep();
       }).catch(() => {});
-      if (!musicTimer) musicTimer = setInterval(playBattleStep, 220);
+      if (!musicTimer) musicTimer = setInterval(playMusicStep, 220);
     }
     musicButton.textContent = enabled ? "♫ Music: On" : "♫ Music: Off";
     musicButton.setAttribute("aria-pressed", String(enabled));
@@ -1435,6 +1453,9 @@
   function endGame(winner) {
     gameFinished = true;
     victoryWinner = winner;
+    musicMode = "victory";
+    musicStep = 0;
+    if (musicEnabled) playVictoryStep();
     p1VictoryRotation = p1Avatar.rotation.y;
     p2VictoryRotation = p2Avatar.rotation.y;
     const winningAvatar = winner === 1 ? p1Avatar : p2Avatar;
