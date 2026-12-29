@@ -2,33 +2,49 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Aquatic Medicine: 3D Pokémon-Style 1v1 Battle</title>
   <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Segoe+UI:wght@600;800&display=swap" rel="stylesheet">
   <style>
     * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
-    body { background: #070b14; color: #f8fafc; margin: 0; padding: 12px; display: flex; justify-content: center; }
-    .game-wrapper { width: 100%; max-width: 980px; background: #0f172a; border: 3px solid #38bdf8; border-radius: 18px; overflow: hidden; box-shadow: 0 20px 50px rgba(0,0,0,0.85); }
-    
+    body { background: #04111d; color: #f8fafc; margin: 0; padding: 18px; display: flex; justify-content: center; }
+    .game-wrapper { width: 100%; max-width: 1200px; background: #0b1929; border: 3px solid #38bdf8; border-radius: 18px; overflow: hidden; box-shadow: 0 20px 55px rgba(0,0,0,0.9); }
+
     /* Top Header */
-    .top-bar { background: linear-gradient(90deg, #0f172a, #1e293b, #0f172a); padding: 10px 20px; display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #334155; }
-    .top-bar h2 { margin: 0; font-size: 1.1rem; color: #facc15; letter-spacing: 0.8px; }
-    .timer-pill { background: #dc2626; color: #fff; font-weight: 900; padding: 5px 16px; border-radius: 20px; font-size: 0.95rem; }
+    .top-bar { background: linear-gradient(90deg, #071928, #0f2940, #071928); padding: 10px 20px; display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #1e4260; gap: 10px; flex-wrap: wrap; }
+    .top-bar h2 { margin: 0; font-size: 1.08rem; color: #facc15; letter-spacing: 0.8px; }
+    .timer-pill { background: #dc2626; color: #fff; font-weight: 900; padding: 5px 16px; border-radius: 20px; font-size: 0.92rem; }
 
     /* 3D Viewport Container */
-    .viewport-wrap { position: relative; width: 100%; height: 340px; background: #140824; overflow: hidden; }
-    #threeCanvas { width: 100%; height: 100%; display: block; }
+    .viewport-wrap { position: relative; width: 100%; height: clamp(430px, 58vh, 620px); background: #041e30; overflow: hidden; }
+    #threeCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: grab;
+      touch-action: none;
+      background:
+        radial-gradient(ellipse at 50% -12%, rgba(186, 230, 253, 0.46) 0%, rgba(56, 189, 248, 0.18) 24%, transparent 54%),
+        radial-gradient(ellipse at 12% 42%, rgba(14, 165, 233, 0.14), transparent 42%),
+        radial-gradient(ellipse at 88% 55%, rgba(20, 184, 166, 0.12), transparent 40%),
+        linear-gradient(180deg, #0b5270 0%, #07506b 28%, #06364f 67%, #041e30 100%);
+    }
+    #threeCanvas:active { cursor: grabbing; }
 
     /* Screen Flash Effect on Hit */
-    .hit-flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; z-index: 15; transition: opacity 0.08s; }
-    .arena-controls { position: absolute; top: 12px; right: 12px; z-index: 5; display: flex; align-items: center; gap: 8px; }
-    .arena-hint { padding: 7px 10px; border-radius: 8px; background: rgba(15, 23, 42, 0.82); color: #e2e8f0; font-size: 0.72rem; }
+    .hit-flash { position: absolute; inset: 0; background: #e0f2fe; opacity: 0; pointer-events: none; z-index: 15; transition: opacity 0.08s; }
+    .arena-controls { position: absolute; top: 12px; right: 12px; z-index: 5; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+    .arena-hint { padding: 7px 10px; border-radius: 8px; background: rgba(4, 30, 48, 0.82); color: #e2e8f0; font-size: 0.72rem; border: 1px solid rgba(56, 189, 248, 0.35); }
     .camera-reset { border: 1px solid #7dd3fc; border-radius: 8px; padding: 7px 10px; background: #0c4a6e; color: #fff; font-weight: 700; cursor: pointer; }
     .camera-reset:hover { background: #0369a1; }
     .music-toggle { border: 1px solid #a7f3d0; border-radius: 8px; padding: 7px 10px; background: #065f46; color: #fff; font-weight: 700; cursor: pointer; }
     .music-toggle:hover { background: #047857; }
-    #threeCanvas { cursor: grab; touch-action: none; }
-    #threeCanvas:active { cursor: grabbing; }
+    @media (max-width: 720px) {
+      body { padding: 8px; }
+      .viewport-wrap { height: 460px; }
+    }
     @media (max-width: 560px) {
+      .viewport-wrap { height: 430px; }
       .arena-controls { top: 8px; right: 8px; gap: 5px; }
       .arena-hint { max-width: 145px; font-size: 0.62rem; }
       .camera-reset, .music-toggle { padding: 6px 8px; font-size: 0.7rem; }
@@ -66,82 +82,94 @@
       bottom: 10px;
       left: 14px;
       right: 14px;
-      min-height: 76px;
+      min-height: 88px;
       background: #f8fafc;
       color: #0f172a;
       border: 4px solid #475569;
       outline: 3px solid #0f172a;
       border-radius: 10px;
-      padding: 12px 18px;
+      padding: 14px 18px;
       display: none;
       align-items: center;
       justify-content: space-between;
-      gap: 18px;
+      flex-wrap: wrap;
+      gap: 16px;
       z-index: 12;
       box-shadow: 0 -4px 20px rgba(0,0,0,0.65);
     }
     .pkmn-dialog-text {
       font-family: 'Press Start 2P', monospace;
-      font-size: 0.68rem;
-      line-height: 1.7;
-      letter-spacing: 0.5px;
+      font-size: 0.72rem;
+      line-height: 1.65;
+      letter-spacing: 0.4px;
       color: #0f172a;
       flex: 1;
+      min-width: 180px;
       white-space: pre-line;
     }
     .pkmn-law-badge {
+      font-family: 'Segoe UI', Arial, sans-serif;
       background: #1d4ed8;
-      color: #fff;
-      font-size: 0.78rem;
-      font-weight: 700;
-      line-height: 1.35;
-      padding: 8px 12px;
-      border-radius: 8px;
-      max-width: 290px;
+      color: #ffffff;
+      font-size: 0.92rem;
+      font-weight: 600;
+      line-height: 1.48;
+      padding: 12px 16px;
+      border-radius: 10px;
+      flex: 1.5;
+      max-width: 58%;
+      min-width: 240px;
       text-align: left;
       border: 2px solid #93c5fd;
-      flex-shrink: 0;
+      box-shadow: 0 4px 12px rgba(29, 78, 216, 0.35);
+    }
+    @media (max-width: 680px) {
+      .pkmn-law-badge {
+        max-width: 100%;
+        width: 100%;
+      }
     }
 
     /* Customizer Panel */
-    .custom-panel { padding: 14px 18px; background: #1e293b; border-top: 2px solid #334155; }
+    .custom-panel { padding: 20px 22px; background: #0f2538; border-top: 2px solid #1e4260; }
     .custom-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-    .p-box { background: #0f172a; padding: 12px; border-radius: 12px; border: 2px solid #334155; }
+    @media (max-width: 720px) { .custom-grid, .decks-grid { grid-template-columns: 1fr; } }
+    .p-box { background: #081826; padding: 12px; border-radius: 12px; border: 2px solid #1e4260; }
     .p-box h3 { margin: 0 0 8px; font-size: 0.92rem; }
     .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
     label { display: block; font-size: 0.75rem; color: #94a3b8; font-weight: 700; margin-bottom: 3px; }
-    input[type="text"], select { width: 100%; padding: 6px 8px; border-radius: 6px; border: 1px solid #475569; background: #1e293b; color: #f8fafc; font-size: 0.85rem; }
-    .swatches { display: flex; gap: 6px; align-items: center; margin-top: 4px; }
+    input[type="text"], select { width: 100%; padding: 6px 8px; border-radius: 6px; border: 1px solid #335b7a; background: #0f2538; color: #f8fafc; font-size: 0.85rem; }
+    .swatches { display: flex; gap: 6px; align-items: center; margin-top: 4px; flex-wrap: wrap; }
     .swatch { width: 22px; height: 22px; border-radius: 50%; cursor: pointer; border: 2px solid #fff; transition: transform 0.15s; }
     .swatch:hover { transform: scale(1.2); }
     .btn-launch { width: 100%; margin-top: 12px; padding: 12px; background: linear-gradient(90deg, #16a34a, #22c55e); color: #052e16; font-weight: 900; font-size: 1rem; border: none; border-radius: 10px; cursor: pointer; }
+    .btn-launch:hover { filter: brightness(1.06); }
 
     /* Battle Quiz & Decks */
     .battle-panel { display: none; }
-    .q-banner { background: #0f172a; padding: 11px 18px; border-top: 3px solid #facc15; border-bottom: 2px solid #334155; text-align: center; }
+    .q-banner { background: #071928; padding: 11px 18px; border-top: 3px solid #facc15; border-bottom: 2px solid #1e4260; text-align: center; }
     .q-banner h3 { margin: 0 0 4px; color: #facc15; font-size: 0.82rem; text-transform: uppercase; letter-spacing: 1px; }
     .q-banner p { margin: 0; font-size: 1rem; font-weight: 600; line-height: 1.35; }
 
-    .decks-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; padding: 12px 14px; background: #1e293b; }
-    .deck-col { background: #0f172a; padding: 10px; border-radius: 12px; border: 2px solid #334155; }
+    .decks-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; padding: 18px 20px; background: #0f2538; }
+    .deck-col { background: #081826; padding: 10px; border-radius: 12px; border: 2px solid #1e4260; }
     .deck-head { font-size: 0.78rem; font-weight: 800; color: #94a3b8; margin-bottom: 6px; display: flex; justify-content: space-between; }
-    .ans-btn { width: 100%; text-align: left; background: #1e293b; color: #f8fafc; border: 2px solid #475569; padding: 8px 10px; margin-bottom: 6px; border-radius: 8px; cursor: pointer; font-size: 0.86rem; display: flex; align-items: center; gap: 8px; transition: 0.15s; }
-    .ans-btn:hover:not(:disabled) { border-color: #38bdf8; background: #334155; transform: translateX(3px); }
+    .ans-btn { width: 100%; text-align: left; background: #0f2538; color: #f8fafc; border: 2px solid #335b7a; padding: 8px 10px; margin-bottom: 6px; border-radius: 8px; cursor: pointer; font-size: 0.86rem; display: flex; align-items: center; gap: 8px; transition: 0.15s; }
+    .ans-btn:hover:not(:disabled) { border-color: #38bdf8; background: #163a57; transform: translateX(3px); }
     .ans-btn:disabled { opacity: 0.45; cursor: not-allowed; }
     .key-cap { background: #facc15; color: #0f172a; font-weight: 900; padding: 2px 7px; border-radius: 4px; font-size: 0.78rem; }
     .stun-txt { color: #f87171; font-size: 0.78rem; font-weight: 800; text-align: center; height: 16px; }
 
     /* Winner Screen */
-    .winner-panel { display: none; padding: 24px; text-align: center; background: #0f172a; }
+    .winner-panel { display: none; padding: 24px; text-align: center; background: #071928; }
     .winner-panel h1 { color: #facc15; margin: 0 0 8px; font-size: 1.7rem; }
   </style>
 </head>
 <body>
-<audio id="bgm" src="bgm.mp3.mp3" loop></audio>
+
 <div class="game-wrapper">
   <div class="top-bar">
-    <h2>⚔️ AQUATIC MEDICINE: 3D POKÉMON-STYLE BATTLE</h2>
-    <div class="timer-pill" id="topTimer">⚔️ READY</div>
+    <h2>LAGAMON QUIZ BATTLE</h2>
   </div>
 
   <!-- LIVE 3D WEBGL ARENA -->
@@ -153,11 +181,11 @@
       <button class="music-toggle" id="musicToggle" type="button" aria-pressed="false">♫ Music: Off</button>
     </div>
     <div class="hit-flash" id="hitFlash"></div>
-    
+
     <!-- Gen-4 Pokémon Floating Plates -->
     <div class="pkmn-hud" id="pkmnHud">
       <div class="pkmn-plate plate-top-left">
-        <div class="pkmn-row"><span id="hudP2Name">TATSUGIRI</span><span>L:100</span></div>
+        <div class="pkmn-row"><span id="hudP2Name">TATSUGIRI</span></div>
         <div class="hp-shell">
           <span class="hp-label">HP</span>
           <div class="hp-track"><div class="hp-fill" id="p2HpBar"></div></div>
@@ -166,7 +194,7 @@
       </div>
 
       <div class="pkmn-plate plate-bottom-right">
-        <div class="pkmn-row"><span id="hudP1Name">MAGIKARP</span><span>L:100</span></div>
+        <div class="pkmn-row"><span id="hudP1Name">MAGIKARP</span></div>
         <div class="hp-shell">
           <span class="hp-label">HP</span>
           <div class="hp-track"><div class="hp-fill" id="p1HpBar"></div></div>
@@ -315,30 +343,17 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
-  const questions = [
-    { q: "Which procedure is best suited for tranquilization rather than full anesthesia?", options: ["Abdominal tumor removal", "Orthopedic repair", "Ova and milt stripping", "Prolapsed rectum repair"], correct: "Ova and milt stripping", ref: "Tranquilization induces calmness without total unconsciousness for transport, exams, biopsy, ova/milt stripping, and microchipping." },
-    { q: "Which drug and dosage are recommended for post-operative analgesia in fish?", options: ["Ketamine at 50 mg/kg IV", "Butorphanol at 0.4 mg/kg IM", "Propofol at 10 mg/kg IP", "Lidocaine at 2 mg/kg IM"], correct: "Butorphanol at 0.4 mg/kg IM", ref: "Post-operative analgesia in fish is recommended as butorphanol at 0.4 mg/kg IM." },
-    { q: "What needle gauge is recommended for injecting smaller fish?", options: ["18- to 20-gauge", "22-gauge", "25- to 28-gauge", "30- to 32-gauge"], correct: "25- to 28-gauge", ref: "25- to 28-gauge needles are used for smaller fish (22-gauge, 0.5-cm needles for larger fish)." },
-    { q: "In the 0–6 stage scale of fish anesthesia, what characterizes Stage 6 (Medullary collapse / asphyxia)?", options: ["Erratic swimming with increased opercular rate", "Loss of spinal reflexes with slow, regular opercular rate", "Opercular movements cease and cardiac arrest follows quickly", "Slight loss of reactivity to external visual and tactile stimuli"], correct: "Opercular movements cease and cardiac arrest follows quickly", ref: "Stage 6 (Medullary collapse/asphyxia): opercular movements cease, followed quickly by cardiac arrest." },
-    { q: "Which statement accurately describes 2-Phenoxyethanol as a fish anesthetic?", options: ["Mild toxin that may cause skin irritation; avoid eye contact", "Completely non-irritating to skin and eyes", "Has a very narrow safety margin", "White crystalline powder that acidifies water"], correct: "Mild toxin that may cause skin irritation; avoid eye contact", ref: "2-Phenoxyethanol is a mild toxin that may cause skin irritation; avoid eye contact." },
-    { q: "Why is Eugenol NOT recommended for invasive surgeries in fish?", options: ["Takes over 30 minutes to induce anesthesia", "Has a low analgesic effect", "Causes immediate cardiac arrest at 30 mg/L", "Too expensive for clinical use"], correct: "Has a low analgesic effect", ref: "Eugenol is not recommended for invasive surgeries due to its low analgesic effect." },
-    { q: "What is the required withdrawal time when MS-222 is used with food fish in the United States?", options: ["3 days", "7 days", "14 days", "21 days"], correct: "21 days", ref: "MS-222 has a 21-day withdrawal time when used with food fish in the US." },
-    { q: "Which of the following is a listed disadvantage of MS-222?", options: ["It is insoluble in water", "Only effective in a single fish species", "Produces an acidic pH and acts as a hypoxic agent", "Cannot be buffered with sodium bicarbonate"], correct: "Produces an acidic pH and acts as a hypoxic agent", ref: "Disadvantages of MS-222: expensive, changes blood parameters, hypoxic agent, and acidic pH." },
-    { q: "According to the PHARMAQ dosing table, what is the MS-222 dose for Atlantic halibut (Hippoglossus hippoglossus)?", options: ["70 mg/L", "75 mg/L", "100 mg/L", "200 mg/L"], correct: "200 mg/L", ref: "Atlantic halibut (Hippoglossus hippoglossus) requires a 200 mg/L dose of MS-222." },
-    { q: "Which monitoring tools are used during fish surgeries under anesthesia?", options: ["Capnograph and thermometer", "Pulse oximeter and electrocardiogram", "Blood pressure cuff and stethoscope", "Ultrasound and spirometer"], correct: "Pulse oximeter and electrocardiogram", ref: "A pulse oximeter and electrocardiogram are used for anesthesia monitoring during fish surgery." },
-    { q: "What is the primary cause of fungal diseases in fish?", options: ["Obligate viral vectors", "Opportunistic pathogens attacking weakened or stressed fish", "Genetic mutations in juvenile fish", "Excessive dietary protein"], correct: "Opportunistic pathogens attacking weakened or stressed fish", ref: "Fungal diseases in fish are caused by opportunistic pathogens attacking weakened or stressed fish." },
-    { q: "Which species are listed as causative agents of Saprolegniasis (Cotton Wool Disease)?", options: ["Branchiomyces sanguinis and B. demigrans", "Aphanomyces invadans and A. piscicida", "Saprolegnia ferax, S. parasitica, and S. diclina", "Ichthyophonus hoferi and Dermocystidium spp."], correct: "Saprolegnia ferax, S. parasitica, and S. diclina", ref: "Saprolegnia ferax, S. parasitica, and S. diclina cause Cotton Wool Disease." },
-    { q: "When Saprolegniasis affects a large area of a fish's skin or gills, what directly causes the fish to die?", options: ["Liver failure", "Osmotic or respiratory problems", "Nervous system paralysis", "Cardiac tamponade"], correct: "Osmotic or respiratory problems", ref: "Fish die from osmotic or respiratory problems when large areas of skin or gills are affected." },
-    { q: "On microscopic or histological examination, how is Saprolegnia diagnosed?", options: ["Broad, non-septate branching hyphae", "Narrow, septate hyphae with conidia", "Intracellular acid-fast bacilli", "Flagellated protozoan cysts"], correct: "Broad, non-septate branching hyphae", ref: "Saprolegnia is diagnosed by broad, non-septate branching hyphae." },
-    { q: "How does Branchiomyces demigrans differ from B. sanguinis in branchiomycosis (gill rot)?", options: ["B. demigrans only infects carp and stays inside blood vessels", "Thicker cell wall, larger spore, grows extravascularly", "B. demigrans has septate hyphae and causes skin ulcers", "Non-pathogenic and only affects fish eggs"], correct: "Thicker cell wall, larger spore, grows extravascularly", ref: "B. demigrans has a thicker cell wall, larger spore, and breaks out of gill filament vessels." },
-    { q: "Which fish species are resistant to Epizootic Ulcerative Syndrome (EUS)?", options: ["Haruan, keli, and sepat", "Gouramy and belut", "Common carps, tilapias, and milkfish", "Rainbow trout and Atlantic salmon"], correct: "Common carps, tilapias, and milkfish", ref: "Common carps, tilapias, and milkfish are resistant to EUS." },
-    { q: "Which histopathological stains are used alongside H&E to demonstrate invasive granulomatous hyphae in EUS?", options: ["Gram stain and Ziehl-Neelsen", "Grocott's and PAS stains", "Giemsa and Wright stains", "Sudan Black and Congo Red"], correct: "Grocott's and PAS stains", ref: "H&E plus Grocott's and PAS stains demonstrate granulomatous, invasive hyphae in EUS." },
-    { q: "What is the most effective treatment for fungal infections on fish eggs?", options: ["Copper sulfate at 60 ppm", "Formalin + malachite green", "Potassium permanganate at 1 g/L for 30 min", "Raising water temperature to 35°C"], correct: "Formalin + malachite green", ref: "Formalin + malachite green is the most effective treatment for fungal infections on eggs." },
-    { q: "Which antifungal treatment for fish is explicitly noted as NOT suitable for smooth-skinned fish?", options: ["Copper sulfate (CuSO4)", "Malachite green", "Potassium permanganate", "Formalin"], correct: "Potassium permanganate", ref: "Potassium permanganate is not suitable for smooth-skinned fish." },
-    { q: "Which of the following is one of the four listed prevention strategies for fish fungal diseases?", options: ["Administering prophylactic antibiotics monthly", "Keeping fish in total darkness", "Quarantining new fish and avoiding overcrowding", "Lowering water temperature below 10°C"], correct: "Quarantining new fish and avoiding overcrowding", ref: "Four prevention strategies: water quality, quarantine new fish, balanced diet, avoid overcrowding." }
-  ];
+  // Canon signature moves where available; otherwise use a move strongly associated with the species.
+  const SIGNATURE_MOVES = {
+    magikarp: { name: "SPLASH", label: "💦 Splash" },
+    tatsugiri: { name: "ORDER UP", label: "🍣 Order Up" },
+    shellder: { name: "CLAMP", label: "🐚 Clamp" },
+    mantine: { name: "BUBBLE BEAM", label: "🫧 Bubble Beam" },
+    goldeen: { name: "HORN ATTACK", label: "🦄 Horn Attack" },
+    squirtle: { name: "WATER GUN", label: "💧 Water Gun" }
+  };
 
-  questions.splice(0, questions.length,
+  const questions = [
     { q: "Fungal diseases in fish are caused by opportunistic pathogens that attack weakened or stressed fish.", options: ["TRUE", "FALSE"], correct: "TRUE", ref: "Fungal diseases are caused by opportunistic pathogens that attack weakened or stressed fish." },
     { q: "Saprolegnia species are characterized by septate hyphae.", options: ["TRUE", "FALSE"], correct: "FALSE", ref: "Saprolegnia is characterized by broad, non-septate branching hyphae." },
     { q: "Tranquilization induces total unconsciousness in fish to prepare them for invasive abdominal surgery.", options: ["TRUE", "FALSE"], correct: "FALSE", ref: "Tranquilization produces relaxation and calmness without total unconsciousness. It can be used for transportation, physical examinations, biopsy sampling, ova/milt stripping, and microchip or transponder placement." },
@@ -349,13 +364,14 @@
     { q: "Eugenol is recommended for invasive fish surgeries because of its strong analgesic effect and high water solubility.", options: ["TRUE", "FALSE"], correct: "FALSE", ref: "Eugenol is insoluble in water and requires a stock solution. It is not recommended for invasive surgery because of its low analgesic effect." },
     { q: "Aphanomyces invadans is a necessary factor in causing Epizootic Ulcerative Syndrome (EUS), which affects more than 100 fish species.", options: ["TRUE", "FALSE"], correct: "TRUE", ref: "A. invadans is a necessary factor in EUS, a disease affecting more than 100 fish species." },
     { q: "Saprolegnia species affect all ages and species of marine fish.", options: ["TRUE", "FALSE"], correct: "FALSE", ref: "Saprolegnia species affect freshwater and estuarine fish, not all ages and species of marine fish." }
-  );
+  ];
 
-  // --- THREE.JS ARENA SETUP ---
+  // --- THREE.JS UNDERWATER ARENA SETUP ---
   const canvas = document.getElementById("threeCanvas");
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x1e0936);
-  scene.fog = new THREE.FogExp2(0x1e0936, 0.032);
+  // Let the CSS ocean gradient behind the canvas show through the WebGL scene.
+  scene.background = null;
+  scene.fog = new THREE.FogExp2(0x041e30, 0.042);
 
   const camera = new THREE.PerspectiveCamera(42, canvas.clientWidth / canvas.clientHeight, 0.1, 100);
   const DEFAULT_CAM_POS = new THREE.Vector3(-4.2, 3.3, 6.4);
@@ -363,38 +379,209 @@
   camera.position.copy(DEFAULT_CAM_POS);
   camera.lookAt(DEFAULT_CAM_LOOK);
 
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  renderer.setClearColor(0x000000, 0);
   renderer.setSize(canvas.clientWidth, canvas.clientHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.15;
 
-  scene.add(new THREE.HemisphereLight(0xe879f9, 0x1e1b4b, 1.15));
-  const dirLight = new THREE.DirectionalLight(0xffffff, 1.25);
-  dirLight.position.set(4, 10, 6);
+  // 3-Point Underwater Lighting
+  scene.add(new THREE.HemisphereLight(0x7dd3fc, 0x082f49, 0.9));
+
+  const dirLight = new THREE.DirectionalLight(0xe0f2fe, 1.45);
+  dirLight.position.set(4, 12, 6);
+  dirLight.castShadow = true;
+  dirLight.shadow.mapSize.width = 1024;
+  dirLight.shadow.mapSize.height = 1024;
+  dirLight.shadow.radius = 4;
+  dirLight.shadow.camera.near = 1;
+  dirLight.shadow.camera.far = 30;
+  dirLight.shadow.camera.left = -9;
+  dirLight.shadow.camera.right = 9;
+  dirLight.shadow.camera.top = 9;
+  dirLight.shadow.camera.bottom = -9;
   scene.add(dirLight);
-  const backLight = new THREE.DirectionalLight(0x38bdf8, 0.55);
-  backLight.position.set(-6, 5, -5);
+
+  const backLight = new THREE.DirectionalLight(0x38bdf8, 0.9);
+  backLight.position.set(-6, 5, -6);
   scene.add(backLight);
 
+  // Deep Sandy Teal Reef Floor
   const floor = new THREE.Mesh(
-    new THREE.CylinderGeometry(14, 14, 0.3, 48),
-    new THREE.MeshStandardMaterial({ color: 0x240b42, roughness: 0.7 })
+    new THREE.CylinderGeometry(16, 16, 0.3, 48),
+    new THREE.MeshStandardMaterial({ color: 0x0b344a, roughness: 0.85, metalness: 0.05 })
   );
   floor.position.y = -0.15;
+  floor.receiveShadow = true;
   scene.add(floor);
 
   for (let r = 6; r <= 12; r += 3) {
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(r, 0.04, 8, 64), new THREE.MeshBasicMaterial({ color: 0x9333ea }));
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(r, 0.04, 8, 64),
+      new THREE.MeshBasicMaterial({ color: 0x0ea5e9, transparent: true, opacity: 0.45 })
+    );
     ring.rotation.x = Math.PI / 2;
     ring.position.y = 0.02;
     scene.add(ring);
   }
 
+  // Reef decorations along the arena edge, kept clear of the battle platforms.
+  const reefDecor = new THREE.Group();
+  scene.add(reefDecor);
+
+  const seaweedMaterials = [
+    new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.65 }),
+    new THREE.MeshStandardMaterial({ color: 0x0f766e, roughness: 0.65 }),
+    new THREE.MeshStandardMaterial({ color: 0x4d7c0f, roughness: 0.65 })
+  ];
+  const leafMaterials = [
+    new THREE.MeshStandardMaterial({ color: 0x22a06b, roughness: 0.55 }),
+    new THREE.MeshStandardMaterial({ color: 0x14b8a6, roughness: 0.55 })
+  ];
+
+  function addSeaweed(x, z, scale = 1) {
+    const patch = new THREE.Group();
+    patch.position.set(x, 0, z);
+    patch.scale.setScalar(scale);
+
+    for (let stemIndex = 0; stemIndex < 3; stemIndex++) {
+      const offsetX = (stemIndex - 1) * 0.25;
+      const height = 1.25 + Math.random() * 0.8;
+      const sway = (Math.random() - 0.5) * 0.55;
+      const curve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(offsetX, 0.05, 0),
+        new THREE.Vector3(offsetX - sway * 0.25, height * 0.35, 0),
+        new THREE.Vector3(offsetX + sway * 0.45, height * 0.72, 0),
+        new THREE.Vector3(offsetX + sway, height, 0)
+      ]);
+      const stem = new THREE.Mesh(
+        new THREE.TubeGeometry(curve, 12, 0.055, 7, false),
+        seaweedMaterials[stemIndex % seaweedMaterials.length]
+      );
+      patch.add(stem);
+
+      for (let leafIndex = 0; leafIndex < 3; leafIndex++) {
+        const side = leafIndex % 2 === 0 ? -1 : 1;
+        const leaf = new THREE.Mesh(
+          new THREE.SphereGeometry(0.23, 10, 8),
+          leafMaterials[(stemIndex + leafIndex) % leafMaterials.length]
+        );
+        leaf.scale.set(0.38, 1.5, 0.28);
+        leaf.position.set(offsetX + side * 0.19, height * (0.3 + leafIndex * 0.2), 0);
+        leaf.rotation.z = side * -0.55;
+        patch.add(leaf);
+      }
+    }
+    reefDecor.add(patch);
+  }
+
+  [[-5.1, -4.2, 1.15], [5.2, -4.4, 1.05], [-5.7, 1.2, 0.8], [5.6, 1.4, 0.85], [0, -7.1, 0.9]]
+    .forEach(([x, z, scale]) => addSeaweed(x, z, scale));
+
+  // Soft coral branches and rounded reef stones add color at the arena perimeter.
+  function addCoral(x, z, color) {
+    const coral = new THREE.Group();
+    coral.position.set(x, 0, z);
+    const material = new THREE.MeshStandardMaterial({ color, roughness: 0.6 });
+    const branches = [
+      [[0, 0.05, 0], [-0.12, 0.48, 0], [-0.34, 0.82, 0]],
+      [[0, 0.05, 0], [0.12, 0.58, 0], [0.36, 0.94, 0]],
+      [[0.02, 0.24, 0], [0.4, 0.48, 0], [0.55, 0.72, 0]]
+    ];
+    branches.forEach(points => {
+      const curve = new THREE.CatmullRomCurve3(points.map(point => new THREE.Vector3(...point)));
+      coral.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 10, 0.09, 7, false), material));
+    });
+    reefDecor.add(coral);
+
+    const stone = new THREE.Mesh(
+      new THREE.DodecahedronGeometry(0.45, 0),
+      new THREE.MeshStandardMaterial({ color: 0x536b70, roughness: 0.95 })
+    );
+    stone.scale.set(1.3, 0.55, 0.9);
+    stone.position.set(x + 0.35, 0.18, z + 0.1);
+    reefDecor.add(stone);
+  }
+  addCoral(-4.8, -5.8, 0xf472b6);
+  addCoral(4.8, -6.1, 0xfb923c);
+  addCoral(-6.2, -1.5, 0xa78bfa);
+
+  // Tiny reef fish swim in the distance behind the players.
+  const backgroundFish = [];
+  function createBackgroundFish(color, x, y, z, speed, direction) {
+    const fish = new THREE.Group();
+    const bodyMaterial = new THREE.MeshStandardMaterial({ color, roughness: 0.35, metalness: 0.05 });
+    const finMaterial = new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.45 });
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.3, 14, 10), bodyMaterial);
+    body.scale.set(1.45, 0.72, 0.58);
+    fish.add(body);
+
+    const tail = new THREE.Mesh(new THREE.ConeGeometry(0.19, 0.38, 4), finMaterial);
+    tail.rotation.z = Math.PI / 2;
+    tail.position.x = -0.48;
+    fish.add(tail);
+
+    const fin = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.28, 4), finMaterial);
+    fin.position.set(-0.02, 0.18, 0);
+    fin.rotation.z = Math.PI;
+    fish.add(fin);
+
+    const eye = new THREE.Mesh(
+      new THREE.SphereGeometry(0.045, 8, 8),
+      new THREE.MeshBasicMaterial({ color: 0x082f49 })
+    );
+    eye.position.set(0.29, 0.04, 0.15);
+    fish.add(eye);
+
+    fish.position.set(x, y, z);
+    fish.scale.x = direction;
+    scene.add(fish);
+    backgroundFish.push({ fish, speed, direction, baseY: y, phase: Math.random() * Math.PI * 2 });
+  }
+  createBackgroundFish(0xfbbf24, -4.6, 3.2, -6.4, 0.42, 1);
+  createBackgroundFish(0x67e8f9, 0.1, 4.1, -7.4, 0.3, -1);
+  createBackgroundFish(0xfb7185, 4.8, 2.8, -6.8, 0.36, -1);
+  createBackgroundFish(0xc4b5fd, -1.9, 2.4, -8.2, 0.24, 1);
+
+  // Floating Underwater Bubbles & Plankton Particles
+  const bubbleCount = 240;
+  const bubbleGeo = new THREE.BufferGeometry();
+  const bubblePos = new Float32Array(bubbleCount * 3);
+  for (let i = 0; i < bubbleCount; i++) {
+    bubblePos[i * 3] = (Math.random() - 0.5) * 26;
+    bubblePos[i * 3 + 1] = Math.random() * 12;
+    bubblePos[i * 3 + 2] = (Math.random() - 0.5) * 26;
+  }
+  bubbleGeo.setAttribute('position', new THREE.BufferAttribute(bubblePos, 3));
+  const bubbleMat = new THREE.PointsMaterial({
+    color: 0xbae6fd,
+    size: 0.14,
+    transparent: true,
+    opacity: 0.62
+  });
+  const bubbles = new THREE.Points(bubbleGeo, bubbleMat);
+  scene.add(bubbles);
+
   function createPokemonDisc(x, z, radius, accentColor) {
     const group = new THREE.Group();
-    const disc = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius * 1.08, 0.22, 40), new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.35 }));
-    const innerRing = new THREE.Mesh(new THREE.TorusGeometry(radius * 0.72, 0.06, 12, 40), new THREE.MeshBasicMaterial({ color: 0x94a3b8 }));
+    const disc = new THREE.Mesh(
+      new THREE.CylinderGeometry(radius, radius * 1.08, 0.22, 40),
+      new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.3, metalness: 0.12 })
+    );
+    disc.receiveShadow = true;
+    disc.castShadow = true;
+    const innerRing = new THREE.Mesh(
+      new THREE.TorusGeometry(radius * 0.72, 0.06, 12, 40),
+      new THREE.MeshBasicMaterial({ color: 0x64748b })
+    );
     innerRing.rotation.x = Math.PI / 2; innerRing.position.y = 0.12;
-    const outerGlow = new THREE.Mesh(new THREE.TorusGeometry(radius * 1.03, 0.06, 12, 40), new THREE.MeshBasicMaterial({ color: accentColor }));
+    const outerGlow = new THREE.Mesh(
+      new THREE.TorusGeometry(radius * 1.03, 0.06, 12, 40),
+      new THREE.MeshBasicMaterial({ color: accentColor })
+    );
     outerGlow.rotation.x = Math.PI / 2; outerGlow.position.y = 0.11;
     group.add(disc, innerRing, outerGlow);
     group.position.set(x, 0.11, z);
@@ -415,10 +602,10 @@
   // 1. MAGIKARP
   function buildMagikarp3D(mainColor) {
     const group = new THREE.Group();
-    const redOrange = new THREE.MeshStandardMaterial({ color: mainColor, roughness: 0.32 });
-    const crownYellow = new THREE.MeshStandardMaterial({ color: 0xf4c462, roughness: 0.4, side: THREE.DoubleSide });
-    const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.35, side: THREE.DoubleSide });
-    const pinkLip = new THREE.MeshStandardMaterial({ color: 0xe8a2b2, roughness: 0.4 });
+    const redOrange = new THREE.MeshStandardMaterial({ color: mainColor, roughness: 0.22, metalness: 0.08 });
+    const crownYellow = new THREE.MeshStandardMaterial({ color: 0xf4c462, roughness: 0.3, side: THREE.DoubleSide });
+    const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.28, side: THREE.DoubleSide });
+    const pinkLip = new THREE.MeshStandardMaterial({ color: 0xe8a2b2, roughness: 0.28 });
     const darkMouth = new THREE.MeshBasicMaterial({ color: 0x2b0a12 });
 
     const body = new THREE.Mesh(new THREE.SphereGeometry(0.88, 28, 22), redOrange);
@@ -468,9 +655,9 @@
   // 2. TATSUGIRI (CURLY FORM)
   function buildTatsugiri3D(mainColor) {
     const group = new THREE.Group();
-    const orangeMat = new THREE.MeshStandardMaterial({ color: mainColor, roughness: 0.3 });
-    const darkStripeMat = new THREE.MeshStandardMaterial({ color: 0xcf4a1f, roughness: 0.35 });
-    const riceWhiteMat = new THREE.MeshStandardMaterial({ color: 0xf4f4f6, roughness: 0.65 });
+    const orangeMat = new THREE.MeshStandardMaterial({ color: mainColor, roughness: 0.22, metalness: 0.06 });
+    const darkStripeMat = new THREE.MeshStandardMaterial({ color: 0xcf4a1f, roughness: 0.26 });
+    const riceWhiteMat = new THREE.MeshStandardMaterial({ color: 0xf4f4f6, roughness: 0.55 });
     const eyeBlack = new THREE.MeshBasicMaterial({ color: 0x111827 });
     const eyeWhite = new THREE.MeshBasicMaterial({ color: 0xffffff });
 
@@ -510,9 +697,9 @@
   // 3. SHELLDER
   function buildShellder3D() {
     const group = new THREE.Group();
-    const shellMat = new THREE.MeshStandardMaterial({ color: 0x8a78b5, roughness: 0.4 });
-    const darkMat = new THREE.MeshStandardMaterial({ color: 0x1e1b24, roughness: 0.5 });
-    const tongueMat = new THREE.MeshStandardMaterial({ color: 0xec9bb3, roughness: 0.35 });
+    const shellMat = new THREE.MeshStandardMaterial({ color: 0x8a78b5, roughness: 0.32, metalness: 0.08 });
+    const darkMat = new THREE.MeshStandardMaterial({ color: 0x1e1b24, roughness: 0.45 });
+    const tongueMat = new THREE.MeshStandardMaterial({ color: 0xec9bb3, roughness: 0.25 });
     const eyeWhite = new THREE.MeshBasicMaterial({ color: 0xffffff });
 
     const topShell = new THREE.Mesh(new THREE.SphereGeometry(1.0, 24, 16, 0, Math.PI*2, 0, Math.PI/1.9), shellMat);
@@ -536,7 +723,6 @@
     const tip = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 10), tongueMat);
     tip.scale.set(1, 0.28, 1); tip.position.set(0, 0.68, 1.42); group.add(tip);
 
-    // Iconic Shell Spikes
     [[-0.78, 1.68, 0.55, 0.4], [0.78, 1.68, 0.55, -0.4], [-0.85, 0.95, -0.55, 0.9], [0.85, 0.95, -0.55, -0.9]].forEach(([x,y,z,rz]) => {
       const spike = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.58, 10), shellMat);
       spike.position.set(x,y,z); spike.rotation.z = rz; group.add(spike);
@@ -548,9 +734,9 @@
   // 4. MANTINE
   function buildMantine3D() {
     const group = new THREE.Group();
-    const navyMat = new THREE.MeshStandardMaterial({ color: 0x1e3a78, roughness: 0.35 });
-    const lightMat = new THREE.MeshStandardMaterial({ color: 0xcbd5f0, roughness: 0.4 });
-    const remoraMat = new THREE.MeshStandardMaterial({ color: 0x8ea4b8, roughness: 0.4 });
+    const navyMat = new THREE.MeshStandardMaterial({ color: 0x1e3a78, roughness: 0.24, metalness: 0.08 });
+    const lightMat = new THREE.MeshStandardMaterial({ color: 0xcbd5f0, roughness: 0.3 });
+    const remoraMat = new THREE.MeshStandardMaterial({ color: 0x8ea4b8, roughness: 0.3 });
 
     const body = new THREE.Mesh(new THREE.SphereGeometry(0.95, 22, 16), lightMat);
     body.scale.set(1.25, 0.48, 1.1); body.position.set(0, 1.38, 0); group.add(body);
@@ -564,13 +750,11 @@
       wing.rotation.z = s*-1.35; wing.rotation.y = s*0.25; group.add(wing);
     });
 
-    // Cephalic antennae horns
     [-0.42, 0.42].forEach(x => {
       const horn = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 0.72, 10), navyMat);
       horn.position.set(x, 1.85, 0.75); horn.rotation.x = 0.5; group.add(horn);
     });
 
-    // Wide smiling eyes
     [-0.5, 0.5].forEach(x => {
       const eye = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 10), new THREE.MeshBasicMaterial({ color: 0x0f172a }));
       eye.position.set(x, 1.48, 0.95); group.add(eye);
@@ -578,13 +762,11 @@
       shine.position.set(x, 1.5, 1.05); group.add(shine);
     });
 
-    // Curved white tail
     const tCurve = new THREE.CatmullRomCurve3([
       new THREE.Vector3(0, 1.25, -0.95), new THREE.Vector3(0, 1.05, -1.65), new THREE.Vector3(0, 1.48, -2.05)
     ]);
     group.add(new THREE.Mesh(new THREE.TubeGeometry(tCurve, 14, 0.14, 8, false), lightMat));
 
-    // Mini Remoraid under left wing
     const remora = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.65, 8), remoraMat);
     remora.rotation.x = Math.PI/2; remora.position.set(-1.1, 1.08, 0.15); group.add(remora);
 
@@ -594,10 +776,10 @@
   // 5. GOLDEEN
   function buildGoldeen3D() {
     const group = new THREE.Group();
-    const whiteMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3, side: THREE.DoubleSide });
-    const orangeMat = new THREE.MeshStandardMaterial({ color: 0xea6835, roughness: 0.35, side: THREE.DoubleSide });
-    const hornMat = new THREE.MeshStandardMaterial({ color: 0xf4ecd8, roughness: 0.3 });
-    const lipMat = new THREE.MeshStandardMaterial({ color: 0xf2a7ba, roughness: 0.35 });
+    const whiteMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.22, side: THREE.DoubleSide });
+    const orangeMat = new THREE.MeshStandardMaterial({ color: 0xea6835, roughness: 0.25, side: THREE.DoubleSide });
+    const hornMat = new THREE.MeshStandardMaterial({ color: 0xf4ecd8, roughness: 0.24 });
+    const lipMat = new THREE.MeshStandardMaterial({ color: 0xf2a7ba, roughness: 0.28 });
 
     const body = new THREE.Mesh(new THREE.SphereGeometry(0.82, 24, 18), whiteMat);
     body.scale.set(0.88, 0.88, 1.15); body.position.set(0, 1.28, 0); group.add(body);
@@ -618,13 +800,11 @@
       pupil.position.set(x*1.08, 1.38, 0.72); group.add(pupil);
     });
 
-    // Flowing Ruffled Tail Fin
     const tail = new THREE.Mesh(new THREE.ConeGeometry(0.95, 1.45, 6), whiteMat);
     tail.scale.set(0.18, 1, 1.1); tail.rotation.x = -Math.PI/2; tail.position.set(0, 1.38, -1.45); group.add(tail);
     const tailSpot = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.42, 0.62), orangeMat);
     tailSpot.position.set(0, 1.35, -1.18); group.add(tailSpot);
 
-    // Side Pectoral Fins
     [-1, 1].forEach(s => {
       const fin = new THREE.Mesh(new THREE.ConeGeometry(0.45, 1.05, 4), whiteMat);
       fin.scale.set(0.15, 1, 0.95); fin.position.set(s*0.95, 1.12, 0.15); fin.rotation.z = s*-1.1; group.add(fin);
@@ -636,9 +816,9 @@
   // 6. SQUIRTLE
   function buildSquirtle3D() {
     const group = new THREE.Group();
-    const skinMat = new THREE.MeshStandardMaterial({ color: 0x6cb8c9, roughness: 0.4 });
-    const shellMat = new THREE.MeshStandardMaterial({ color: 0xc26c38, roughness: 0.4 });
-    const bellyMat = new THREE.MeshStandardMaterial({ color: 0xf7e38c, roughness: 0.45 });
+    const skinMat = new THREE.MeshStandardMaterial({ color: 0x6cb8c9, roughness: 0.28, metalness: 0.05 });
+    const shellMat = new THREE.MeshStandardMaterial({ color: 0xc26c38, roughness: 0.34 });
+    const bellyMat = new THREE.MeshStandardMaterial({ color: 0xf7e38c, roughness: 0.38 });
     const darkEye = new THREE.MeshBasicMaterial({ color: 0x111827 });
 
     const belly = new THREE.Mesh(new THREE.SphereGeometry(0.75, 20, 16), bellyMat);
@@ -657,7 +837,6 @@
       shine.position.set(x, 2.02, 0.74); group.add(shine);
     });
 
-    // Arms & Legs
     [[-0.78, 1.25, 0.18, 0.6], [0.78, 1.25, 0.18, -0.6]].forEach(([x,y,z,rz]) => {
       const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.18, 0.65, 10), skinMat);
       arm.position.set(x,y,z); arm.rotation.z = rz; group.add(arm);
@@ -667,7 +846,6 @@
       leg.position.set(x,y,z); group.add(leg);
     });
 
-    // Curled Tail
     const tail = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.16, 10, 18), skinMat);
     tail.position.set(0, 0.78, -0.82); tail.rotation.y = Math.PI/2; group.add(tail);
 
@@ -685,26 +863,96 @@
 
     const topY = species === "magikarp" ? 2.75 : (species === "squirtle" ? 2.72 : 2.5);
     const topZ = species === "tatsugiri" ? -0.35 : 0;
+    const themeColor = {
+      magikarp: 0xf4c462, tatsugiri: 0xf97316, shellder: 0xc4b5fd,
+      mantine: 0x38bdf8, goldeen: 0xf4ecd8, squirtle: 0x6cb8c9
+    }[species];
+    const trimMat = new THREE.MeshStandardMaterial({ color: themeColor, metalness: 0.35, roughness: 0.28 });
+    const gemMat = new THREE.MeshBasicMaterial({ color: species === "tatsugiri" ? 0xf97316 : species === "squirtle" ? 0x38bdf8 : 0xfacc15 });
+
     if (gear === "siren") {
-      const s = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 0.32, 16), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
-      s.position.set(0, topY, topZ); group.add(s);
+      // A compact beacon styled like a species crest instead of a plain cylinder.
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.25, 0.16, 12), trimMat);
+      base.position.set(0, topY, topZ);
+      const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.19, 14, 10), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+      beacon.scale.y = 0.72;
+      beacon.position.set(0, topY + 0.15, topZ);
+      group.add(base, beacon);
+      if (species === "magikarp" || species === "goldeen") {
+        const crest = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.38, 8), trimMat);
+        crest.position.set(0, topY + 0.38, topZ);
+        group.add(crest);
+      } else if (species === "shellder") {
+        [-1, 1].forEach(side => {
+          const pearl = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), gemMat);
+          pearl.position.set(side * 0.23, topY + 0.06, topZ);
+          group.add(pearl);
+        });
+      }
     } else if (gear === "shield") {
-      const h = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.06, 12, 32), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
-      h.rotation.x = Math.PI / 2; h.position.set(0, topY + 0.05, topZ); group.add(h);
+      const halo = new THREE.Mesh(new THREE.TorusGeometry(0.43, 0.065, 12, 32), trimMat);
+      halo.rotation.x = Math.PI / 2;
+      halo.position.set(0, topY + 0.1, topZ);
+      group.add(halo);
+      const crest = new THREE.Mesh(
+        species === "shellder" ? new THREE.SphereGeometry(0.2, 12, 10) : new THREE.OctahedronGeometry(0.19),
+        gemMat
+      );
+      crest.position.set(0, topY + 0.1, topZ + 0.4);
+      group.add(crest);
+      if (species === "mantine") {
+        [-1, 1].forEach(side => {
+          const pearl = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), new THREE.MeshBasicMaterial({ color: 0xe0f2fe }));
+          pearl.position.set(side * 0.46, topY + 0.1, topZ);
+          group.add(pearl);
+        });
+      }
     } else if (gear === "crown") {
-      const c = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.28, 0.3, 8), new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.8, roughness: 0.2 }));
-      c.position.set(0, topY, topZ); group.add(c);
+      const crown = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.34, 0.29, 0.22, species === "shellder" ? 10 : 8),
+        new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.8, roughness: 0.22 })
+      );
+      crown.position.set(0, topY, topZ);
+      group.add(crown);
+      const pointCount = species === "shellder" ? 6 : 5;
+      for (let i = 0; i < pointCount; i++) {
+        const angle = (i / pointCount) * Math.PI * 2;
+        const point = new THREE.Mesh(new THREE.ConeGeometry(0.09, species === "goldeen" ? 0.36 : 0.27, 7), trimMat);
+        point.position.set(Math.cos(angle) * 0.27, topY + 0.21, topZ + Math.sin(angle) * 0.27);
+        group.add(point);
+      }
+      const jewel = new THREE.Mesh(new THREE.SphereGeometry(0.105, 12, 10), gemMat);
+      jewel.position.set(0, topY + 0.19, topZ + 0.3);
+      group.add(jewel);
     }
     return group;
   }
 
+  function syncSignatureMove(player) {
+    const species = document.getElementById(`p${player}Model`).value;
+    const move = SIGNATURE_MOVES[species];
+    const select = document.getElementById(`p${player}Move`);
+    select.innerHTML = `<option value="${move.name}">${move.label}</option>`;
+  }
+
   function rebuild3DAvatars() {
+    syncSignatureMove(1);
+    syncSignatureMove(2);
     scene.remove(p1Avatar, p2Avatar);
     p1Avatar = build3DCharacter(document.getElementById("p1Model").value, document.getElementById("p1Gear").value, p1Color);
     p1Avatar.position.copy(P1_POS); p1Avatar.lookAt(P2_POS.x, P1_POS.y, P2_POS.z);
 
     p2Avatar = build3DCharacter(document.getElementById("p2Model").value, document.getElementById("p2Gear").value, p2Color);
     p2Avatar.position.copy(P2_POS); p2Avatar.lookAt(P1_POS.x, P2_POS.y, P1_POS.z);
+
+    [p1Avatar, p2Avatar].forEach(avatar => {
+      avatar.traverse(child => {
+        if (child.isMesh) {
+          child.castShadow = true;
+          child.receiveShadow = true;
+        }
+      });
+    });
 
     scene.add(p1Avatar, p2Avatar);
   }
@@ -779,6 +1027,10 @@
 
     camera.updateMatrixWorld();
     const viewport = document.getElementById("viewportWrap");
+    const controls = document.querySelector(".arena-controls");
+    const controlsRect = controls ? controls.getBoundingClientRect() : null;
+    const viewportRect = viewport.getBoundingClientRect();
+    const controlsBottom = controlsRect ? (controlsRect.bottom - viewportRect.top) : 0;
     const dialogue = document.getElementById("pkmnTextbox");
     const dialogueHeight = dialogue.style.display === "flex" ? dialogue.offsetHeight + 12 : 8;
     const entries = [
@@ -791,70 +1043,182 @@
       anchor.project(camera);
       const halfWidth = plate.offsetWidth / 2;
       const x = THREE.MathUtils.clamp((anchor.x + 1) * viewport.clientWidth / 2, halfWidth + 8, viewport.clientWidth - halfWidth - 8);
-      const yMax = Math.max(plate.offsetHeight + 8, viewport.clientHeight - dialogueHeight);
-      const y = THREE.MathUtils.clamp((1 - anchor.y) * viewport.clientHeight / 2, plate.offsetHeight + 8, yMax);
+      // Reserve a clear top safe zone below the Reset view / Music buttons so HP plates never overlap
+      const yMin = controlsBottom + plate.offsetHeight + 16;
+      const yMax = Math.max(yMin, viewport.clientHeight - dialogueHeight);
+      const y = THREE.MathUtils.clamp((1 - anchor.y) * viewport.clientHeight / 2, yMin, yMax);
       plate.style.left = `${x}px`;
       plate.style.top = `${y}px`;
       plate.style.visibility = anchor.z < -1 || anchor.z > 1 ? "hidden" : "visible";
     });
   }
 
-  let musicContext = null, musicMaster = null, musicVoices = [], musicTimer = null, musicEnabled = false;
-  const ambientChords = [
-    [110, 164.81, 220], [82.41, 123.47, 164.81],
-    [98, 146.83, 196], [73.42, 110, 146.83]
-  ];
-  let ambientChordIndex = 0;
+  let musicContext = null, musicMaster = null, musicTimer = null, musicEnabled = false;
+  let musicStep = 0;
+  let damageCuePlayed = false;
+  const battleMelody = [659.25, 0, 783.99, 0, 987.77, 783.99, 659.25, 0, 587.33, 0, 698.46, 0, 880, 698.46, 587.33, 0];
+  const battleBass = [110, 110, 164.81, 110, 98, 98, 146.83, 98, 82.41, 82.41, 123.47, 82.41, 98, 98, 146.83, 98];
+
+  function playMusicNote(frequency, startTime, duration, wave, volume) {
+    if (!musicContext || !musicMaster || !frequency) return;
+    const oscillator = musicContext.createOscillator();
+    const envelope = musicContext.createGain();
+    oscillator.type = wave;
+    oscillator.frequency.setValueAtTime(frequency, startTime);
+    envelope.gain.setValueAtTime(0.0001, startTime);
+    envelope.gain.exponentialRampToValueAtTime(volume, startTime + 0.015);
+    envelope.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+    oscillator.connect(envelope);
+    envelope.connect(musicMaster);
+    oscillator.start(startTime);
+    oscillator.stop(startTime + duration + 0.03);
+  }
+
+  function playBattleStep() {
+    if (!musicEnabled || !musicContext) return;
+    const step = musicStep % battleMelody.length;
+    const now = musicContext.currentTime;
+    playMusicNote(battleBass[step], now, 0.19, "triangle", 0.16);
+    if (battleMelody[step]) playMusicNote(battleMelody[step], now, 0.16, "square", 0.075);
+    if (step % 4 === 0) playMusicNote(55, now, 0.12, "sine", 0.2);
+    musicStep++;
+  }
+
+  function playAttackCue() {
+    if (!musicEnabled || !musicContext) return;
+    const now = musicContext.currentTime;
+    [523.25, 659.25, 783.99, 1046.5].forEach((frequency, index) => {
+      playMusicNote(frequency, now + index * 0.09, 0.16, "square", 0.12);
+    });
+  }
+
+  function playIncomingDamageCue() {
+    if (!musicEnabled || !musicContext) return;
+    const now = musicContext.currentTime;
+    [880, 659.25, 440].forEach((frequency, index) => {
+      playMusicNote(frequency, now + index * 0.11, 0.16, "sawtooth", 0.18);
+    });
+    playMusicNote(73.42, now, 0.3, "triangle", 0.2);
+  }
 
   function setMusicEnabled(enabled) {
     const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-    if (!AudioContextClass) return;
+    const musicButton = document.getElementById("musicToggle");
+    if (!AudioContextClass) {
+      musicButton.textContent = "♫ Audio unavailable";
+      return;
+    }
 
     if (!musicContext) {
       musicContext = new AudioContextClass();
-      const filter = musicContext.createBiquadFilter();
-      filter.type = "lowpass";
-      filter.frequency.value = 650;
       musicMaster = musicContext.createGain();
-      musicMaster.gain.value = 0;
-      filter.connect(musicMaster);
+      musicMaster.gain.value = 0.7;
       musicMaster.connect(musicContext.destination);
-
-      musicVoices = [0, 1, 2].map((index) => {
-        const oscillator = musicContext.createOscillator();
-        const voiceGain = musicContext.createGain();
-        oscillator.type = "sine";
-        oscillator.frequency.value = ambientChords[0][index];
-        voiceGain.gain.value = index === 0 ? 0.22 : 0.12;
-        oscillator.connect(voiceGain);
-        voiceGain.connect(filter);
-        oscillator.start();
-        return oscillator;
-      });
     }
 
     musicEnabled = enabled;
-    musicContext.resume();
-    musicMaster.gain.cancelScheduledValues(musicContext.currentTime);
-    musicMaster.gain.setTargetAtTime(enabled ? 0.18 : 0, musicContext.currentTime, 0.8);
-    if (enabled && !musicTimer) {
-      musicTimer = setInterval(() => {
-        ambientChordIndex = (ambientChordIndex + 1) % ambientChords.length;
-        ambientChords[ambientChordIndex].forEach((frequency, index) => {
-          musicVoices[index].frequency.setTargetAtTime(frequency, musicContext.currentTime, 1.2);
-        });
-      }, 5000);
+    if (enabled) {
+      musicContext.resume().then(() => {
+        if (musicEnabled) playBattleStep();
+      }).catch(() => {});
+      if (!musicTimer) musicTimer = setInterval(playBattleStep, 220);
     }
-    const musicButton = document.getElementById("musicToggle");
     musicButton.textContent = enabled ? "♫ Music: On" : "♫ Music: Off";
     musicButton.setAttribute("aria-pressed", String(enabled));
   }
 
   document.getElementById("musicToggle").addEventListener("click", () => setMusicEnabled(!musicEnabled));
 
+  function createMoveEffect(moveName, color, startPos, endPos) {
+    const effect = new THREE.Group();
+    const direction = endPos.clone().sub(startPos).normalize();
+    effect.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction);
+
+    const water = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+    const waterLight = new THREE.MeshBasicMaterial({ color: 0xcffafe });
+    const orange = new THREE.MeshBasicMaterial({ color: 0xf97316 });
+
+    if (moveName === "SPLASH") {
+      const center = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 10), waterLight);
+      effect.add(center);
+      [[-0.28, 0.25, 0, 0.13], [0.3, 0.16, 0.08, 0.11], [-0.12, -0.28, 0.1, 0.12], [0.18, -0.14, -0.18, 0.1]].forEach(([x, y, z, size]) => {
+        const drop = new THREE.Mesh(new THREE.SphereGeometry(size, 10, 8), water);
+        drop.position.set(x, y, z);
+        effect.add(drop);
+      });
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.045, 8, 24), water);
+      effect.add(ring);
+    } else if (moveName === "ORDER UP") {
+      const rice = new THREE.Mesh(new THREE.SphereGeometry(0.3, 16, 12), waterLight);
+      rice.scale.set(0.78, 1.25, 0.78);
+      effect.add(rice);
+      const topping = new THREE.Mesh(new THREE.SphereGeometry(0.22, 14, 10), orange);
+      topping.scale.set(0.8, 0.55, 0.8);
+      topping.position.y = 0.25;
+      effect.add(topping);
+      const swirl = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.045, 8, 24), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
+      swirl.rotation.x = Math.PI / 2;
+      effect.add(swirl);
+    } else if (moveName === "CLAMP") {
+      const shellMat = new THREE.MeshBasicMaterial({ color: 0x8a78b5 });
+      const topShell = new THREE.Mesh(new THREE.SphereGeometry(0.38, 16, 12), shellMat);
+      topShell.scale.set(1, 0.48, 0.85);
+      topShell.position.set(0, 0.23, 0);
+      const bottomShell = topShell.clone();
+      bottomShell.position.y = -0.23;
+      effect.add(topShell, bottomShell);
+      effect.userData.clampShells = [topShell, bottomShell];
+    } else if (moveName === "BUBBLE BEAM") {
+      [[0, 0, 0, 0.22], [-0.25, 0.32, 0, 0.14], [0.22, -0.3, 0.06, 0.16], [0.1, 0.4, -0.08, 0.1]].forEach(([x, y, z, size]) => {
+        const bubble = new THREE.Mesh(new THREE.SphereGeometry(size, 12, 10), water);
+        bubble.position.set(x, y, z);
+        effect.add(bubble);
+      });
+      const shine = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 8), waterLight);
+      shine.position.set(-0.06, 0.08, 0.17);
+      effect.add(shine);
+    } else if (moveName === "HORN ATTACK") {
+      const horn = new THREE.Mesh(new THREE.ConeGeometry(0.22, 1.15, 12), new THREE.MeshBasicMaterial({ color: 0xf4ecd8 }));
+      effect.add(horn);
+      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.62, 10), orange);
+      tip.position.y = 0.72;
+      effect.add(tip);
+      const glint = new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.035, 8, 20), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
+      effect.add(glint);
+    } else {
+      const stream = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.24, 1.8, 14), water);
+      effect.add(stream);
+      const core = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.1, 1.86, 12), waterLight);
+      effect.add(core);
+      const spray = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 10), water);
+      spray.position.y = 0.82;
+      effect.add(spray);
+    }
+
+    effect.position.copy(startPos);
+    return effect;
+  }
+
+  function animateMoveEffect(effect, moveName, progress) {
+    if (moveName === "CLAMP" && effect.userData.clampShells) {
+      const gap = 0.23 * (1 - progress);
+      effect.userData.clampShells[0].position.y = gap;
+      effect.userData.clampShells[1].position.y = -gap;
+    } else if (moveName === "ORDER UP" || moveName === "HORN ATTACK") {
+      effect.rotation.y += 0.09;
+    } else if (moveName === "BUBBLE BEAM" || moveName === "SPLASH") {
+      effect.rotation.y += 0.06;
+      effect.scale.setScalar(0.9 + Math.sin(progress * Math.PI) * 0.22);
+    } else if (moveName === "WATER GUN") {
+      effect.scale.setScalar(0.9 + Math.sin(progress * Math.PI * 2) * 0.08);
+    }
+  }
+
   function triggerPokemonCutaway(attacker, moveName, lawRef, callback) {
     currentAttacker = attacker; onAttackComplete = callback;
-    cutawayState = "ZOOM_ATTACKER"; cutawayTimer = 0;
+    cutawayState = "BEAM_FLY"; cutawayTimer = 0;
+    damageCuePlayed = false;
+    playAttackCue();
 
     const attackerName = attacker === 1
       ? (document.getElementById("p1Name").value.trim() || "PLAYER 1")
@@ -867,31 +1231,45 @@
 
     if (activeTypeInt) clearInterval(activeTypeInt);
     const fullMsg = `${attackerName.toUpperCase()} used ${moveName}!\nIt's super effective!`;
-    dialogEl.textContent = "";
-    let charIdx = 0;
-    activeTypeInt = setInterval(() => {
-      if (charIdx < fullMsg.length) { dialogEl.textContent += fullMsg.charAt(charIdx); charIdx++; }
-      else clearInterval(activeTypeInt);
-    }, 22);
-
-    if (attacker === 1) { targetCamPos.set(-3.8, 2.5, 4.3); targetCamLook.set(2.4, 1.3, -2.2); }
-    else { targetCamPos.set(4.0, 2.5, -4.4); targetCamLook.set(-2.2, 1.3, 2.0); }
+    dialogEl.textContent = fullMsg;
+    if (attacker === 1) {
+      // Side-angle view so P1 doesn't block the beam or impact
+      targetCamPos.set(3.2, 2.8, 4.6);
+      targetCamLook.set(0.1, 1.2, -0.1);
+    } else {
+      // Opposite side-angle view for P2's attack
+      targetCamPos.set(-3.2, 2.8, -4.6);
+      targetCamLook.set(0.1, 1.2, -0.1);
+    }
 
     const startPos = (attacker === 1 ? P1_POS : P2_POS).clone().add(new THREE.Vector3(0, 1.2, 0));
     const beamColor = attacker === 1 ? p1Color : p2Color;
 
-    attackBeam = new THREE.Mesh(new THREE.SphereGeometry(0.48, 20, 20), new THREE.MeshBasicMaterial({ color: 0xffffff }));
-    attackBeam.add(new THREE.Mesh(new THREE.SphereGeometry(0.75, 16, 16), new THREE.MeshBasicMaterial({ color: beamColor, wireframe: true })));
-    attackBeam.position.copy(startPos); scene.add(attackBeam);
-
-    attackRing = new THREE.Mesh(new THREE.TorusGeometry(0.6, 0.08, 12, 32), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
-    attackRing.position.copy(startPos); attackRing.lookAt(attacker === 1 ? P2_POS : P1_POS); scene.add(attackRing);
+    attackBeam = createMoveEffect(moveName, beamColor, startPos, (attacker === 1 ? P2_POS : P1_POS).clone().add(new THREE.Vector3(0, 1.2, 0)));
+    scene.add(attackBeam);
+    attackRing = null;
   }
 
   const clock = new THREE.Clock();
   function animate() {
     requestAnimationFrame(animate);
     const dt = clock.getDelta(), t = clock.getElapsedTime();
+
+    // Slowly drift underwater bubbles upward
+    const bPos = bubbles.geometry.attributes.position.array;
+    for (let i = 1; i < bPos.length; i += 3) {
+      bPos[i] += dt * 0.48;
+      if (bPos[i] > 12) bPos[i] = 0;
+    }
+    bubbles.geometry.attributes.position.needsUpdate = true;
+
+    backgroundFish.forEach(({ fish, speed, direction, baseY, phase }) => {
+      fish.position.x += speed * direction * dt;
+      if (direction > 0 && fish.position.x > 6.5) fish.position.x = -6.5;
+      if (direction < 0 && fish.position.x < -6.5) fish.position.x = 6.5;
+      fish.position.y = baseY + Math.sin(t * 1.8 + phase) * 0.12;
+      fish.rotation.y = Math.sin(t * 1.2 + phase) * 0.08;
+    });
 
     if (gameFinished) {
       const winner = victoryWinner === 1 ? p1Avatar : p2Avatar;
@@ -900,12 +1278,23 @@
       const loserBaseY = victoryWinner === 1 ? P2_POS.y : P1_POS.y;
       const winnerBaseRotation = victoryWinner === 1 ? p1VictoryRotation : p2VictoryRotation;
       const loserBaseRotation = victoryWinner === 1 ? p2VictoryRotation : p1VictoryRotation;
-      winner.position.y = winnerBaseY + Math.abs(Math.sin(t * 5)) * 0.48;
-      winner.rotation.y = winnerBaseRotation + Math.sin(t * 2.5) * 0.16;
-      winner.rotation.z = Math.sin(t * 4) * 0.09;
-      loser.position.y = loserBaseY + Math.abs(Math.sin(t * 2.8)) * 0.08;
-      loser.rotation.y = loserBaseRotation + Math.sin(t * 1.8) * 0.08;
-      loser.rotation.z = Math.sin(t * 2.5) * 0.04;
+
+      // Keep the winner centered over the platform and clearly above its surface.
+      winner.visible = true;
+      const winnerBasePos = victoryWinner === 1 ? P1_POS : P2_POS;
+      winner.position.x = winnerBasePos.x;
+      winner.position.z = winnerBasePos.z;
+      winner.position.y = winnerBaseY + 0.18 + Math.abs(Math.sin(t * 5.2)) * 0.35;
+      winner.rotation.x = 0;
+      winner.rotation.y = winnerBaseRotation + Math.sin(t * 2.8) * 0.18;
+      winner.rotation.z = Math.sin(t * 4) * 0.06;
+
+      // Loser: smoothly tip/fall over onto its side resting cleanly ON TOP of the battle disc
+      loser.visible = true;
+      const targetFallZ = victoryWinner === 1 ? -Math.PI / 2 : Math.PI / 2;
+      loser.rotation.z = THREE.MathUtils.lerp(loser.rotation.z, targetFallZ, Math.min(1, dt * 4.5));
+      loser.rotation.y = THREE.MathUtils.lerp(loser.rotation.y, loserBaseRotation, Math.min(1, dt * 4));
+      loser.position.y = THREE.MathUtils.lerp(loser.position.y, loserBaseY + 0.65, Math.min(1, dt * 4.5));
     } else {
       p1Avatar.position.y = P1_POS.y + Math.abs(Math.sin(t * 3.8)) * 0.14;
       p2Avatar.position.y = P2_POS.y + Math.abs(Math.sin(t * 3.2 + 1.4)) * 0.1;
@@ -928,9 +1317,16 @@
           cutawayState = "BEAM_FLY"; cutawayTimer = 0;
         }
       } else if (cutawayState === "BEAM_FLY") {
-        const progress = Math.min(1, cutawayTimer / 0.45);
-        if (attackBeam) { attackBeam.position.lerpVectors(startPos, endPos, progress); attackBeam.rotation.y += 0.25; }
-        if (attackRing) { attackRing.position.lerpVectors(startPos, endPos, progress * 0.85); attackRing.scale.setScalar(1 + progress * 1.5); }
+        const progress = Math.min(1, cutawayTimer / 1.25);
+        if (progress >= 0.78 && !damageCuePlayed) {
+          damageCuePlayed = true;
+          playIncomingDamageCue();
+        }
+        if (attackBeam) {
+          attackBeam.position.lerpVectors(startPos, endPos, progress);
+          const moveName = document.getElementById(currentAttacker === 1 ? "p1Move" : "p2Move").value;
+          animateMoveEffect(attackBeam, moveName, progress);
+        }
 
         if (progress >= 1) {
           if (attackBeam) { scene.remove(attackBeam); attackBeam = null; }
@@ -973,8 +1369,6 @@
     document.getElementById("customPanel").style.display = "none";
     document.getElementById("pkmnHud").style.display = "block";
     document.getElementById("battlePanel").style.display = "block";
-    document.getElementById("topTimer").textContent = "⚔️ 5 HP BATTLE";
-    document.getElementById("topTimer").style.background = "#2563eb";
     setMusicEnabled(true);
     document.getElementById("hudP1Name").textContent = (document.getElementById("p1Name").value.trim() || "MAGIKARP").toUpperCase();
     document.getElementById("hudP2Name").textContent = (document.getElementById("p2Name").value.trim() || "TATSUGIRI").toUpperCase();
@@ -1039,6 +1433,12 @@
     victoryWinner = winner;
     p1VictoryRotation = p1Avatar.rotation.y;
     p2VictoryRotation = p2Avatar.rotation.y;
+    const winningAvatar = winner === 1 ? p1Avatar : p2Avatar;
+    const winningPosition = winner === 1 ? P1_POS : P2_POS;
+    winningAvatar.position.copy(winningPosition);
+    winningAvatar.rotation.x = 0;
+    winningAvatar.rotation.z = 0;
+    winningAvatar.visible = true;
     document.getElementById("battlePanel").style.display = "none";
     document.getElementById("pkmnTextbox").style.display = "none";
     document.getElementById("winnerPanel").style.display = "block";
@@ -1068,7 +1468,8 @@
 
   window.addEventListener("resize", () => {
     const w = document.getElementById("viewportWrap");
-    camera.aspect = w.clientWidth / w.clientHeight; camera.updateProjectionMatrix();
+    camera.aspect = w.clientWidth / w.clientHeight;
+    camera.updateProjectionMatrix();
     renderer.setSize(w.clientWidth, w.clientHeight);
   });
 </script>
