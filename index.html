@@ -1,0 +1,955 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Aquatic Medicine: 3D Pokémon-Style 1v1 Battle</title>
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Segoe+UI:wght@600;800&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+    body { background: #070b14; color: #f8fafc; margin: 0; padding: 12px; display: flex; justify-content: center; }
+    .game-wrapper { width: 100%; max-width: 980px; background: #0f172a; border: 3px solid #38bdf8; border-radius: 18px; overflow: hidden; box-shadow: 0 20px 50px rgba(0,0,0,0.85); }
+    
+    /* Top Header */
+    .top-bar { background: linear-gradient(90deg, #0f172a, #1e293b, #0f172a); padding: 10px 20px; display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #334155; }
+    .top-bar h2 { margin: 0; font-size: 1.1rem; color: #facc15; letter-spacing: 0.8px; }
+    .timer-pill { background: #dc2626; color: #fff; font-weight: 900; padding: 5px 16px; border-radius: 20px; font-size: 0.95rem; }
+
+    /* 3D Viewport Container */
+    .viewport-wrap { position: relative; width: 100%; height: 340px; background: #140824; overflow: hidden; }
+    #threeCanvas { width: 100%; height: 100%; display: block; }
+
+    /* Screen Flash Effect on Hit */
+    .hit-flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; z-index: 15; transition: opacity 0.08s; }
+    .arena-controls { position: absolute; top: 12px; right: 12px; z-index: 5; display: flex; align-items: center; gap: 8px; }
+    .arena-hint { padding: 7px 10px; border-radius: 8px; background: rgba(15, 23, 42, 0.82); color: #e2e8f0; font-size: 0.72rem; }
+    .camera-reset { border: 1px solid #7dd3fc; border-radius: 8px; padding: 7px 10px; background: #0c4a6e; color: #fff; font-weight: 700; cursor: pointer; }
+    .camera-reset:hover { background: #0369a1; }
+    #threeCanvas { cursor: grab; touch-action: none; }
+    #threeCanvas:active { cursor: grabbing; }
+    @media (max-width: 560px) {
+      .arena-controls { top: 8px; right: 8px; gap: 5px; }
+      .arena-hint { max-width: 145px; font-size: 0.62rem; }
+      .camera-reset { padding: 6px 8px; font-size: 0.7rem; }
+    }
+
+    /* Gen-4 Pokémon Style Floating HP Plates */
+    .pkmn-hud { position: absolute; inset: 0; display: none; pointer-events: none; z-index: 6; }
+    .pkmn-plate {
+      position: absolute;
+      background: #f8fafc;
+      color: #1e293b;
+      border: 4px solid #334155;
+      border-radius: 14px 4px 14px 4px;
+      padding: 8px 14px;
+      width: 265px;
+      box-shadow: 0 6px 0 #0f172a, 0 10px 20px rgba(0,0,0,0.6);
+    }
+    .plate-top-left { top: 18px; left: 18px; }
+    .plate-bottom-right { bottom: 96px; right: 18px; }
+
+    .pkmn-row { display: flex; justify-content: space-between; align-items: center; font-family: 'Press Start 2P', monospace; font-size: 0.68rem; margin-bottom: 6px; color: #0f172a; }
+    .hp-shell { background: #334155; padding: 3px; border-radius: 6px; display: flex; align-items: center; gap: 6px; }
+    .hp-label { font-family: 'Press Start 2P', monospace; font-size: 0.55rem; color: #facc15; padding-left: 3px; }
+    .hp-track { flex: 1; height: 10px; background: #1e293b; border-radius: 4px; overflow: hidden; }
+    .hp-fill { height: 100%; width: 100%; background: #22c55e; transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1), background 0.3s; }
+    .hp-num { font-family: 'Press Start 2P', monospace; font-size: 0.62rem; text-align: right; margin-top: 5px; color: #334155; }
+
+    /* Gen-4 Classic Bottom Dialogue Box */
+    .pkmn-textbox {
+      position: absolute;
+      bottom: 10px;
+      left: 14px;
+      right: 14px;
+      min-height: 76px;
+      background: #f8fafc;
+      color: #0f172a;
+      border: 4px solid #475569;
+      outline: 3px solid #0f172a;
+      border-radius: 10px;
+      padding: 12px 18px;
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+      z-index: 12;
+      box-shadow: 0 -4px 20px rgba(0,0,0,0.65);
+    }
+    .pkmn-dialog-text {
+      font-family: 'Press Start 2P', monospace;
+      font-size: 0.68rem;
+      line-height: 1.7;
+      letter-spacing: 0.5px;
+      color: #0f172a;
+      flex: 1;
+      white-space: pre-line;
+    }
+    .pkmn-law-badge {
+      background: #1d4ed8;
+      color: #fff;
+      font-size: 0.78rem;
+      font-weight: 700;
+      line-height: 1.35;
+      padding: 8px 12px;
+      border-radius: 8px;
+      max-width: 290px;
+      text-align: left;
+      border: 2px solid #93c5fd;
+      flex-shrink: 0;
+    }
+
+    /* Customizer Panel */
+    .custom-panel { padding: 14px 18px; background: #1e293b; border-top: 2px solid #334155; }
+    .custom-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .p-box { background: #0f172a; padding: 12px; border-radius: 12px; border: 2px solid #334155; }
+    .p-box h3 { margin: 0 0 8px; font-size: 0.92rem; }
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+    label { display: block; font-size: 0.75rem; color: #94a3b8; font-weight: 700; margin-bottom: 3px; }
+    input[type="text"], select { width: 100%; padding: 6px 8px; border-radius: 6px; border: 1px solid #475569; background: #1e293b; color: #f8fafc; font-size: 0.85rem; }
+    .swatches { display: flex; gap: 6px; align-items: center; margin-top: 4px; }
+    .swatch { width: 22px; height: 22px; border-radius: 50%; cursor: pointer; border: 2px solid #fff; transition: transform 0.15s; }
+    .swatch:hover { transform: scale(1.2); }
+    .btn-launch { width: 100%; margin-top: 12px; padding: 12px; background: linear-gradient(90deg, #16a34a, #22c55e); color: #052e16; font-weight: 900; font-size: 1rem; border: none; border-radius: 10px; cursor: pointer; }
+
+    /* Battle Quiz & Decks */
+    .battle-panel { display: none; }
+    .q-banner { background: #0f172a; padding: 11px 18px; border-top: 3px solid #facc15; border-bottom: 2px solid #334155; text-align: center; }
+    .q-banner h3 { margin: 0 0 4px; color: #facc15; font-size: 0.82rem; text-transform: uppercase; letter-spacing: 1px; }
+    .q-banner p { margin: 0; font-size: 1rem; font-weight: 600; line-height: 1.35; }
+
+    .decks-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; padding: 12px 14px; background: #1e293b; }
+    .deck-col { background: #0f172a; padding: 10px; border-radius: 12px; border: 2px solid #334155; }
+    .deck-head { font-size: 0.78rem; font-weight: 800; color: #94a3b8; margin-bottom: 6px; display: flex; justify-content: space-between; }
+    .ans-btn { width: 100%; text-align: left; background: #1e293b; color: #f8fafc; border: 2px solid #475569; padding: 8px 10px; margin-bottom: 6px; border-radius: 8px; cursor: pointer; font-size: 0.86rem; display: flex; align-items: center; gap: 8px; transition: 0.15s; }
+    .ans-btn:hover:not(:disabled) { border-color: #38bdf8; background: #334155; transform: translateX(3px); }
+    .ans-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .key-cap { background: #facc15; color: #0f172a; font-weight: 900; padding: 2px 7px; border-radius: 4px; font-size: 0.78rem; }
+    .stun-txt { color: #f87171; font-size: 0.78rem; font-weight: 800; text-align: center; height: 16px; }
+
+    /* Winner Screen */
+    .winner-panel { display: none; padding: 24px; text-align: center; background: #0f172a; }
+    .winner-panel h1 { color: #facc15; margin: 0 0 8px; font-size: 1.7rem; }
+  </style>
+</head>
+<body>
+
+<div class="game-wrapper">
+  <div class="top-bar">
+    <h2>⚔️ AQUATIC MEDICINE: 3D POKÉMON-STYLE BATTLE</h2>
+    <div class="timer-pill" id="topTimer">⚔️ READY</div>
+  </div>
+
+  <!-- LIVE 3D WEBGL ARENA -->
+  <div class="viewport-wrap" id="viewportWrap">
+    <canvas id="threeCanvas"></canvas>
+    <div class="arena-controls">
+      <span class="arena-hint">Drag to rotate · Scroll to zoom</span>
+      <button class="camera-reset" id="cameraReset" type="button">Reset view</button>
+    </div>
+    <div class="hit-flash" id="hitFlash"></div>
+    
+    <!-- Gen-4 Pokémon Floating Plates -->
+    <div class="pkmn-hud" id="pkmnHud">
+      <div class="pkmn-plate plate-top-left">
+        <div class="pkmn-row"><span id="hudP2Name">TATSUGIRI</span><span>L:100</span></div>
+        <div class="hp-shell">
+          <span class="hp-label">HP</span>
+          <div class="hp-track"><div class="hp-fill" id="p2HpBar"></div></div>
+        </div>
+        <div class="hp-num" id="p2HpTxt">5 / 5</div>
+      </div>
+
+      <div class="pkmn-plate plate-bottom-right">
+        <div class="pkmn-row"><span id="hudP1Name">MAGIKARP</span><span>L:100</span></div>
+        <div class="hp-shell">
+          <span class="hp-label">HP</span>
+          <div class="hp-track"><div class="hp-fill" id="p1HpBar"></div></div>
+        </div>
+        <div class="hp-num" id="p1HpTxt">5 / 5</div>
+      </div>
+    </div>
+
+    <!-- Gen-4 Attack Cutaway Dialogue Box -->
+    <div class="pkmn-textbox" id="pkmnTextbox">
+      <div class="pkmn-dialog-text" id="pkmnDialogText">What will MAGIKARP do?</div>
+      <div class="pkmn-law-badge" id="pkmnLawBadge">Aquatic Medicine Fact</div>
+    </div>
+  </div>
+
+  <!-- PHASE 1: AVATAR CUSTOMIZER -->
+  <div class="custom-panel" id="customPanel">
+    <div class="custom-grid">
+      <div class="p-box" style="border-color:#38bdf8;">
+        <h3 style="color:#38bdf8;">🔵 PLAYER 1 (Keys: 1, 2, 3, 4)</h3>
+        <div class="row-2">
+          <div>
+            <label>Player Name</label>
+            <input type="text" id="p1Name" value="MAGIKARP" maxlength="12">
+          </div>
+          <div>
+            <label>3D Aquatic Partner</label>
+            <select id="p1Model" onchange="rebuild3DAvatars()">
+              <option value="magikarp">🐟 Magikarp </option>
+              <option value="tatsugiri">🍣 Tatsugiri </option>
+              <option value="shellder">🐚 Shellder </option>
+              <option value="mantine">🌊 Mantine </option>
+              <option value="goldeen">🐠 Goldeen </option>
+              <option value="squirtle">🐢 Squirtle </option>
+            </select>
+          </div>
+        </div>
+        <div class="row-2">
+          <div>
+            <label>3D Headgear</label>
+            <select id="p1Gear" onchange="rebuild3DAvatars()">
+              <option value="none">✨ Classic (None)</option>
+              <option value="siren">🚨 Lab Beacon</option>
+              <option value="shield">🛡️ Biosecurity Halo</option>
+              <option value="crown">👑 Chief Vet Crown</option>
+            </select>
+          </div>
+          <div>
+            <label>Signature Move</label>
+            <select id="p1Move">
+              <option value="MS-222 PULSE">💧 MS-222 Pulse</option>
+              <option value="FORMALIN BLAST">🧪 Formalin Blast</option>
+              <option value="BUTORPHANOL STRIKE">💉 Butorphanol Strike</option>
+            </select>
+          </div>
+        </div>
+        <div class="swatches">
+          <label style="margin:0 6px 0 0;">Disc & Tint:</label>
+          <div class="swatch" style="background:#e65f47;" onclick="set3DColor(1, 0xe65f47)"></div>
+          <div class="swatch" style="background:#8a78b5;" onclick="set3DColor(1, 0x8a78b5)"></div>
+          <div class="swatch" style="background:#2d4a8a;" onclick="set3DColor(1, 0x2d4a8a)"></div>
+          <div class="swatch" style="background:#6cb8c9;" onclick="set3DColor(1, 0x6cb8c9)"></div>
+          <div class="swatch" style="background:#f59e0b;" onclick="set3DColor(1, 0xf59e0b)"></div>
+        </div>
+      </div>
+
+      <div class="p-box" style="border-color:#f43f5e;">
+        <h3 style="color:#f43f5e;">🔴 PLAYER 2 (Keys: 7, 8, 9, 0)</h3>
+        <div class="row-2">
+          <div>
+            <label>Player Name</label>
+            <input type="text" id="p2Name" value="TATSUGIRI" maxlength="12">
+          </div>
+          <div>
+            <label>3D Aquatic Partner</label>
+            <select id="p2Model" onchange="rebuild3DAvatars()">
+              <option value="tatsugiri">🍣 Tatsugiri </option>
+              <option value="shellder">🐚 Shellder </option>
+              <option value="mantine">🌊 Mantine </option>
+              <option value="goldeen">🐠 Goldeen </option>
+              <option value="squirtle">🐢 Squirtle </option>
+              <option value="magikarp">🐟 Magikarp </option>
+            </select>
+          </div>
+        </div>
+        <div class="row-2">
+          <div>
+            <label>3D Headgear</label>
+            <select id="p2Gear" onchange="rebuild3DAvatars()">
+              <option value="none">✨ Classic (None)</option>
+              <option value="shield">🛡️ Biosecurity Halo</option>
+              <option value="siren">🚨 Lab Beacon</option>
+              <option value="crown">👑 Chief Vet Crown</option>
+            </select>
+          </div>
+          <div>
+            <label>Signature Move</label>
+            <select id="p2Move">
+              <option value="MALACHITE BEAM">🌿 Malachite Beam</option>
+              <option value="MS-222 PULSE">💧 MS-222 Pulse</option>
+              <option value="FORMALIN BLAST">🧪 Formalin Blast</option>
+            </select>
+          </div>
+        </div>
+        <div class="swatches">
+          <label style="margin:0 6px 0 0;">Disc & Tint:</label>
+          <div class="swatch" style="background:#f27244;" onclick="set3DColor(2, 0xf27244)"></div>
+          <div class="swatch" style="background:#f43f5e;" onclick="set3DColor(2, 0xf43f5e)"></div>
+          <div class="swatch" style="background:#8a78b5;" onclick="set3DColor(2, 0x8a78b5)"></div>
+          <div class="swatch" style="background:#06b6d4;" onclick="set3DColor(2, 0x06b6d4)"></div>
+          <div class="swatch" style="background:#eab308;" onclick="set3DColor(2, 0xeab308)"></div>
+        </div>
+      </div>
+    </div>
+    <button class="btn-launch" onclick="enterBattle()">⚡ LOCK IN & ENTER POKÉMON ARENA!</button>
+  </div>
+
+  <!-- PHASE 2: BATTLE QUESTIONS & SPLIT DECKS -->
+  <div class="battle-panel" id="battlePanel">
+    <div class="q-banner">
+      <h3 id="qTitle">ROUND 1</h3>
+      <p id="qText">Loading question...</p>
+    </div>
+
+    <div class="decks-grid">
+      <div class="deck-col" style="border-color:#38bdf8;">
+        <div class="deck-head"><span style="color:#38bdf8;">PLAYER 1 MOVES</span><span>Press 1 - 4</span></div>
+        <div id="p1Deck"></div>
+        <div class="stun-txt" id="p1Stun"></div>
+      </div>
+      <div class="deck-col" style="border-color:#f43f5e;">
+        <div class="deck-head"><span style="color:#f43f5e;">PLAYER 2 MOVES</span><span>Press 7 - 0</span></div>
+        <div id="p2Deck"></div>
+        <div class="stun-txt" id="p2Stun"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PHASE 3: WINNER -->
+  <div class="winner-panel" id="winnerPanel">
+    <h1 id="winHeadline">🏆 PLAYER 1 WINS!</h1>
+    <p id="winDesc" style="color:#cbd5e1; max-width:600px; margin:0 auto 16px;"></p>
+    <button class="btn-launch" style="max-width:280px; margin:auto;" onclick="location.reload()">🔄 Play Rematch</button>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+  const questions = [
+    { q: "Which procedure is best suited for tranquilization rather than full anesthesia?", options: ["Abdominal tumor removal", "Orthopedic repair", "Ova and milt stripping", "Prolapsed rectum repair"], correct: "Ova and milt stripping", ref: "Tranquilization induces calmness without total unconsciousness for transport, exams, biopsy, ova/milt stripping, and microchipping." },
+    { q: "Which drug and dosage are recommended for post-operative analgesia in fish?", options: ["Ketamine at 50 mg/kg IV", "Butorphanol at 0.4 mg/kg IM", "Propofol at 10 mg/kg IP", "Lidocaine at 2 mg/kg IM"], correct: "Butorphanol at 0.4 mg/kg IM", ref: "Post-operative analgesia in fish is recommended as butorphanol at 0.4 mg/kg IM." },
+    { q: "What needle gauge is recommended for injecting smaller fish?", options: ["18- to 20-gauge", "22-gauge", "25- to 28-gauge", "30- to 32-gauge"], correct: "25- to 28-gauge", ref: "25- to 28-gauge needles are used for smaller fish (22-gauge, 0.5-cm needles for larger fish)." },
+    { q: "In the 0–6 stage scale of fish anesthesia, what characterizes Stage 6 (Medullary collapse / asphyxia)?", options: ["Erratic swimming with increased opercular rate", "Loss of spinal reflexes with slow, regular opercular rate", "Opercular movements cease and cardiac arrest follows quickly", "Slight loss of reactivity to external visual and tactile stimuli"], correct: "Opercular movements cease and cardiac arrest follows quickly", ref: "Stage 6 (Medullary collapse/asphyxia): opercular movements cease, followed quickly by cardiac arrest." },
+    { q: "Which statement accurately describes 2-Phenoxyethanol as a fish anesthetic?", options: ["Mild toxin that may cause skin irritation; avoid eye contact", "Completely non-irritating to skin and eyes", "Has a very narrow safety margin", "White crystalline powder that acidifies water"], correct: "Mild toxin that may cause skin irritation; avoid eye contact", ref: "2-Phenoxyethanol is a mild toxin that may cause skin irritation; avoid eye contact." },
+    { q: "Why is Eugenol NOT recommended for invasive surgeries in fish?", options: ["Takes over 30 minutes to induce anesthesia", "Has a low analgesic effect", "Causes immediate cardiac arrest at 30 mg/L", "Too expensive for clinical use"], correct: "Has a low analgesic effect", ref: "Eugenol is not recommended for invasive surgeries due to its low analgesic effect." },
+    { q: "What is the required withdrawal time when MS-222 is used with food fish in the United States?", options: ["3 days", "7 days", "14 days", "21 days"], correct: "21 days", ref: "MS-222 has a 21-day withdrawal time when used with food fish in the US." },
+    { q: "Which of the following is a listed disadvantage of MS-222?", options: ["It is insoluble in water", "Only effective in a single fish species", "Produces an acidic pH and acts as a hypoxic agent", "Cannot be buffered with sodium bicarbonate"], correct: "Produces an acidic pH and acts as a hypoxic agent", ref: "Disadvantages of MS-222: expensive, changes blood parameters, hypoxic agent, and acidic pH." },
+    { q: "According to the PHARMAQ dosing table, what is the MS-222 dose for Atlantic halibut (Hippoglossus hippoglossus)?", options: ["70 mg/L", "75 mg/L", "100 mg/L", "200 mg/L"], correct: "200 mg/L", ref: "Atlantic halibut (Hippoglossus hippoglossus) requires a 200 mg/L dose of MS-222." },
+    { q: "Which monitoring tools are used during fish surgeries under anesthesia?", options: ["Capnograph and thermometer", "Pulse oximeter and electrocardiogram", "Blood pressure cuff and stethoscope", "Ultrasound and spirometer"], correct: "Pulse oximeter and electrocardiogram", ref: "A pulse oximeter and electrocardiogram are used for anesthesia monitoring during fish surgery." },
+    { q: "What is the primary cause of fungal diseases in fish?", options: ["Obligate viral vectors", "Opportunistic pathogens attacking weakened or stressed fish", "Genetic mutations in juvenile fish", "Excessive dietary protein"], correct: "Opportunistic pathogens attacking weakened or stressed fish", ref: "Fungal diseases in fish are caused by opportunistic pathogens attacking weakened or stressed fish." },
+    { q: "Which species are listed as causative agents of Saprolegniasis (Cotton Wool Disease)?", options: ["Branchiomyces sanguinis and B. demigrans", "Aphanomyces invadans and A. piscicida", "Saprolegnia ferax, S. parasitica, and S. diclina", "Ichthyophonus hoferi and Dermocystidium spp."], correct: "Saprolegnia ferax, S. parasitica, and S. diclina", ref: "Saprolegnia ferax, S. parasitica, and S. diclina cause Cotton Wool Disease." },
+    { q: "When Saprolegniasis affects a large area of a fish's skin or gills, what directly causes the fish to die?", options: ["Liver failure", "Osmotic or respiratory problems", "Nervous system paralysis", "Cardiac tamponade"], correct: "Osmotic or respiratory problems", ref: "Fish die from osmotic or respiratory problems when large areas of skin or gills are affected." },
+    { q: "On microscopic or histological examination, how is Saprolegnia diagnosed?", options: ["Broad, non-septate branching hyphae", "Narrow, septate hyphae with conidia", "Intracellular acid-fast bacilli", "Flagellated protozoan cysts"], correct: "Broad, non-septate branching hyphae", ref: "Saprolegnia is diagnosed by broad, non-septate branching hyphae." },
+    { q: "How does Branchiomyces demigrans differ from B. sanguinis in branchiomycosis (gill rot)?", options: ["B. demigrans only infects carp and stays inside blood vessels", "Thicker cell wall, larger spore, grows extravascularly", "B. demigrans has septate hyphae and causes skin ulcers", "Non-pathogenic and only affects fish eggs"], correct: "Thicker cell wall, larger spore, grows extravascularly", ref: "B. demigrans has a thicker cell wall, larger spore, and breaks out of gill filament vessels." },
+    { q: "Which fish species are resistant to Epizootic Ulcerative Syndrome (EUS)?", options: ["Haruan, keli, and sepat", "Gouramy and belut", "Common carps, tilapias, and milkfish", "Rainbow trout and Atlantic salmon"], correct: "Common carps, tilapias, and milkfish", ref: "Common carps, tilapias, and milkfish are resistant to EUS." },
+    { q: "Which histopathological stains are used alongside H&E to demonstrate invasive granulomatous hyphae in EUS?", options: ["Gram stain and Ziehl-Neelsen", "Grocott's and PAS stains", "Giemsa and Wright stains", "Sudan Black and Congo Red"], correct: "Grocott's and PAS stains", ref: "H&E plus Grocott's and PAS stains demonstrate granulomatous, invasive hyphae in EUS." },
+    { q: "What is the most effective treatment for fungal infections on fish eggs?", options: ["Copper sulfate at 60 ppm", "Formalin + malachite green", "Potassium permanganate at 1 g/L for 30 min", "Raising water temperature to 35°C"], correct: "Formalin + malachite green", ref: "Formalin + malachite green is the most effective treatment for fungal infections on eggs." },
+    { q: "Which antifungal treatment for fish is explicitly noted as NOT suitable for smooth-skinned fish?", options: ["Copper sulfate (CuSO4)", "Malachite green", "Potassium permanganate", "Formalin"], correct: "Potassium permanganate", ref: "Potassium permanganate is not suitable for smooth-skinned fish." },
+    { q: "Which of the following is one of the four listed prevention strategies for fish fungal diseases?", options: ["Administering prophylactic antibiotics monthly", "Keeping fish in total darkness", "Quarantining new fish and avoiding overcrowding", "Lowering water temperature below 10°C"], correct: "Quarantining new fish and avoiding overcrowding", ref: "Four prevention strategies: water quality, quarantine new fish, balanced diet, avoid overcrowding." }
+  ];
+
+  questions.splice(0, questions.length,
+    { q: "Fungal diseases in fish are caused by opportunistic pathogens that attack weakened or stressed fish.", options: ["TRUE", "FALSE"], correct: "TRUE", ref: "Fungal diseases are caused by opportunistic pathogens that attack weakened or stressed fish." },
+    { q: "Saprolegnia species are characterized by septate hyphae.", options: ["TRUE", "FALSE"], correct: "FALSE", ref: "Saprolegnia is characterized by broad, non-septate branching hyphae." },
+    { q: "Tranquilization induces total unconsciousness in fish to prepare them for invasive abdominal surgery.", options: ["TRUE", "FALSE"], correct: "FALSE", ref: "Tranquilization produces relaxation and calmness without total unconsciousness. It can be used for transportation, physical examinations, biopsy sampling, ova/milt stripping, and microchip or transponder placement." },
+    { q: "Butorphanol at 0.4 mg/kg IM is used for post-operative analgesia in fish.", options: ["TRUE", "FALSE"], correct: "TRUE", ref: "Butorphanol at 0.4 mg/kg IM is recommended for post-operative analgesia in fish." },
+    { q: "Fish with Saprolegniasis can die from osmotic or respiratory problems if a large area of the skin or gills is affected.", options: ["TRUE", "FALSE"], correct: "TRUE", ref: "Extensive skin or gill involvement can cause fatal osmotic or respiratory problems." },
+    { q: "In Branchiomycosis (Gill Rot), Branchiomyces sanguinis grows extravascularly by breaking out of the gill filament vessels, whereas B. demigrans stays inside the vessels.", options: ["TRUE", "FALSE"], correct: "FALSE", ref: "B. demigrans grows extravascularly after breaking out of gill filament vessels; B. sanguinis stays inside the vessels." },
+    { q: "During Stage III (Surgical anesthesia), a fish still reacts to touch stimuli despite losing equilibrium.", options: ["TRUE", "FALSE"], correct: "FALSE", ref: "Stage III includes total loss of equilibrium and no reaction to touch. Reactivity to touch stimuli occurs in Stage II." },
+    { q: "Eugenol is recommended for invasive fish surgeries because of its strong analgesic effect and high water solubility.", options: ["TRUE", "FALSE"], correct: "FALSE", ref: "Eugenol is insoluble in water and requires a stock solution. It is not recommended for invasive surgery because of its low analgesic effect." },
+    { q: "Aphanomyces invadans is a necessary factor in causing Epizootic Ulcerative Syndrome (EUS), which affects more than 100 fish species.", options: ["TRUE", "FALSE"], correct: "TRUE", ref: "A. invadans is a necessary factor in EUS, a disease affecting more than 100 fish species." },
+    { q: "Saprolegnia species affect all ages and species of marine fish.", options: ["TRUE", "FALSE"], correct: "FALSE", ref: "Saprolegnia species affect freshwater and estuarine fish, not all ages and species of marine fish." }
+  );
+
+  // --- THREE.JS ARENA SETUP ---
+  const canvas = document.getElementById("threeCanvas");
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x1e0936);
+  scene.fog = new THREE.FogExp2(0x1e0936, 0.032);
+
+  const camera = new THREE.PerspectiveCamera(42, canvas.clientWidth / canvas.clientHeight, 0.1, 100);
+  const DEFAULT_CAM_POS = new THREE.Vector3(-4.2, 3.3, 6.4);
+  const DEFAULT_CAM_LOOK = new THREE.Vector3(0.4, 1.2, -0.6);
+  camera.position.copy(DEFAULT_CAM_POS);
+  camera.lookAt(DEFAULT_CAM_LOOK);
+
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  renderer.setSize(canvas.clientWidth, canvas.clientHeight);
+  renderer.shadowMap.enabled = true;
+
+  scene.add(new THREE.HemisphereLight(0xe879f9, 0x1e1b4b, 1.15));
+  const dirLight = new THREE.DirectionalLight(0xffffff, 1.25);
+  dirLight.position.set(4, 10, 6);
+  scene.add(dirLight);
+  const backLight = new THREE.DirectionalLight(0x38bdf8, 0.55);
+  backLight.position.set(-6, 5, -5);
+  scene.add(backLight);
+
+  const floor = new THREE.Mesh(
+    new THREE.CylinderGeometry(14, 14, 0.3, 48),
+    new THREE.MeshStandardMaterial({ color: 0x240b42, roughness: 0.7 })
+  );
+  floor.position.y = -0.15;
+  scene.add(floor);
+
+  for (let r = 6; r <= 12; r += 3) {
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(r, 0.04, 8, 64), new THREE.MeshBasicMaterial({ color: 0x9333ea }));
+    ring.rotation.x = Math.PI / 2;
+    ring.position.y = 0.02;
+    scene.add(ring);
+  }
+
+  function createPokemonDisc(x, z, radius, accentColor) {
+    const group = new THREE.Group();
+    const disc = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius * 1.08, 0.22, 40), new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.35 }));
+    const innerRing = new THREE.Mesh(new THREE.TorusGeometry(radius * 0.72, 0.06, 12, 40), new THREE.MeshBasicMaterial({ color: 0x94a3b8 }));
+    innerRing.rotation.x = Math.PI / 2; innerRing.position.y = 0.12;
+    const outerGlow = new THREE.Mesh(new THREE.TorusGeometry(radius * 1.03, 0.06, 12, 40), new THREE.MeshBasicMaterial({ color: accentColor }));
+    outerGlow.rotation.x = Math.PI / 2; outerGlow.position.y = 0.11;
+    group.add(disc, innerRing, outerGlow);
+    group.position.set(x, 0.11, z);
+    scene.add(group);
+    return outerGlow;
+  }
+
+  const P1_POS = new THREE.Vector3(-2.2, 0.22, 2.0);
+  const P2_POS = new THREE.Vector3(2.4, 0.22, -2.2);
+
+  let p1Color = 0xe65f47, p2Color = 0xf27244;
+  const p1DiscGlow = createPokemonDisc(P1_POS.x, P1_POS.z, 1.75, 0x38bdf8);
+  const p2DiscGlow = createPokemonDisc(P2_POS.x, P2_POS.z, 1.55, 0xf43f5e);
+
+  let p1Avatar = new THREE.Group(), p2Avatar = new THREE.Group();
+  scene.add(p1Avatar, p2Avatar);
+
+  // 1. MAGIKARP
+  function buildMagikarp3D(mainColor) {
+    const group = new THREE.Group();
+    const redOrange = new THREE.MeshStandardMaterial({ color: mainColor, roughness: 0.32 });
+    const crownYellow = new THREE.MeshStandardMaterial({ color: 0xf4c462, roughness: 0.4, side: THREE.DoubleSide });
+    const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.35, side: THREE.DoubleSide });
+    const pinkLip = new THREE.MeshStandardMaterial({ color: 0xe8a2b2, roughness: 0.4 });
+    const darkMouth = new THREE.MeshBasicMaterial({ color: 0x2b0a12 });
+
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.88, 28, 22), redOrange);
+    body.scale.set(0.76, 0.92, 1.18); body.position.set(0, 1.25, 0); group.add(body);
+
+    const lips = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.09, 14, 24), pinkLip);
+    lips.scale.set(0.85, 1.2, 1); lips.position.set(0, 1.2, 1.02); group.add(lips);
+    const mouthHole = new THREE.Mesh(new THREE.CircleGeometry(0.24, 18), darkMouth);
+    mouthHole.scale.set(0.82, 1.15, 1); mouthHole.position.set(0, 1.2, 1.0); group.add(mouthHole);
+
+    [-0.5, 0.5].forEach(side => {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.23, 16, 16), whiteMat);
+      eye.scale.set(0.55, 1.0, 1.0); eye.position.set(side * 1.04, 1.48, 0.5); group.add(eye);
+      const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 8), new THREE.MeshBasicMaterial({ color: 0x111111 }));
+      pupil.position.set(side * 1.26, 1.48, 0.56); group.add(pupil);
+    });
+
+    [-1, 1].forEach(side => {
+      const curve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(side * 0.34, 1.08, 0.88),
+        new THREE.Vector3(side * 0.52, 0.72, 0.96),
+        new THREE.Vector3(side * 0.44, 0.36, 0.78),
+        new THREE.Vector3(side * 0.54, 0.14, 0.5)
+      ]);
+      group.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 18, 0.045, 8, false), crownYellow));
+    });
+
+    const crownShape = new THREE.Shape();
+    crownShape.moveTo(-0.45, 0); crownShape.lineTo(-0.58, 0.65); crownShape.lineTo(-0.2, 0.42);
+    crownShape.lineTo(0.0, 1.02); crownShape.lineTo(0.22, 0.42); crownShape.lineTo(0.58, 0.65); crownShape.lineTo(0.45, 0); crownShape.closePath();
+    const dorsalFin = new THREE.Mesh(new THREE.ExtrudeGeometry(crownShape, { depth: 0.09, bevelEnabled: false }), crownYellow);
+    dorsalFin.rotation.y = Math.PI / 2; dorsalFin.position.set(-0.045, 1.92, -0.05); group.add(dorsalFin);
+
+    const bellyFin = dorsalFin.clone();
+    bellyFin.scale.set(0.75, -0.58, 0.8); bellyFin.position.set(-0.035, 0.58, -0.05); group.add(bellyFin);
+
+    const tailShape = new THREE.Shape();
+    tailShape.moveTo(0, 0); tailShape.quadraticCurveTo(-0.45, 0.68, -0.95, 0.82);
+    tailShape.quadraticCurveTo(-0.65, 0.25, -0.62, 0.0); tailShape.quadraticCurveTo(-0.65, -0.25, -0.92, -0.78);
+    tailShape.quadraticCurveTo(-0.42, -0.62, 0, -0.15); tailShape.closePath();
+    const tailFin = new THREE.Mesh(new THREE.ExtrudeGeometry(tailShape, { depth: 0.08, bevelEnabled: false }), whiteMat);
+    tailFin.rotation.y = Math.PI / 2; tailFin.position.set(-0.04, 1.25, -0.92); group.add(tailFin);
+
+    return group;
+  }
+
+  // 2. TATSUGIRI (CURLY FORM)
+  function buildTatsugiri3D(mainColor) {
+    const group = new THREE.Group();
+    const orangeMat = new THREE.MeshStandardMaterial({ color: mainColor, roughness: 0.3 });
+    const darkStripeMat = new THREE.MeshStandardMaterial({ color: 0xcf4a1f, roughness: 0.35 });
+    const riceWhiteMat = new THREE.MeshStandardMaterial({ color: 0xf4f4f6, roughness: 0.65 });
+    const eyeBlack = new THREE.MeshBasicMaterial({ color: 0x111827 });
+    const eyeWhite = new THREE.MeshBasicMaterial({ color: 0xffffff });
+
+    [[0,0.36,0,0.56,0.34,0.74],[0.32,0.32,0.28,0.36,0.28,0.36],[-0.32,0.32,0.25,0.36,0.28,0.36],
+     [0.3,0.3,-0.32,0.35,0.28,0.38],[-0.3,0.3,-0.3,0.36,0.28,0.36],[0,0.34,0.55,0.38,0.26,0.32]].forEach(([x,y,z,sx,sy,sz]) => {
+      const puff = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 12), riceWhiteMat);
+      puff.scale.set(sx,sy,sz); puff.position.set(x,y,z); group.add(puff);
+    });
+
+    const curve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0,0.88,0.96), new THREE.Vector3(0,0.78,0.32), new THREE.Vector3(0,0.88,-0.45),
+      new THREE.Vector3(0,1.38,-0.82), new THREE.Vector3(0,1.98,-0.52)
+    ]);
+    curve.getPoints(24).forEach((pt, i) => {
+      const t = i / 23;
+      const r = t < 0.3 ? 0.42 + t*0.1 : Math.max(0.14, 0.45*(1 - t*0.68));
+      const seg = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 12), (i%5===1||i%5===2)?darkStripeMat:orangeMat);
+      seg.scale.set(1.12, 0.82, 1.0); seg.position.copy(pt); group.add(seg);
+    });
+
+    [-0.22, 0.22].forEach(s => {
+      const ew = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 12), eyeWhite);
+      ew.scale.set(0.65, 1.15, 0.95); ew.position.set(s*1.15, 1.05, 0.95); group.add(ew);
+      const eb = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 10), eyeBlack);
+      eb.scale.set(0.65, 1.15, 0.85); eb.position.set(s*1.24, 1.07, 1.01); group.add(eb);
+    });
+
+    [-1, 1].forEach(s => {
+      const lobe = new THREE.Mesh(new THREE.SphereGeometry(0.25, 12, 10), orangeMat);
+      lobe.scale.set(0.45, 1.15, 0.72); lobe.position.set(s*0.12, 2.22, -0.42 + s*0.08);
+      lobe.rotation.z = s*-0.48; lobe.rotation.x = 0.35; group.add(lobe);
+    });
+
+    return group;
+  }
+
+  // 3. SHELLDER
+  function buildShellder3D() {
+    const group = new THREE.Group();
+    const shellMat = new THREE.MeshStandardMaterial({ color: 0x8a78b5, roughness: 0.4 });
+    const darkMat = new THREE.MeshStandardMaterial({ color: 0x1e1b24, roughness: 0.5 });
+    const tongueMat = new THREE.MeshStandardMaterial({ color: 0xec9bb3, roughness: 0.35 });
+    const eyeWhite = new THREE.MeshBasicMaterial({ color: 0xffffff });
+
+    const topShell = new THREE.Mesh(new THREE.SphereGeometry(1.0, 24, 16, 0, Math.PI*2, 0, Math.PI/1.9), shellMat);
+    topShell.scale.set(1.1, 0.85, 1.15); topShell.position.set(0, 1.18, 0); group.add(topShell);
+
+    const botShell = new THREE.Mesh(new THREE.SphereGeometry(0.95, 24, 16, 0, Math.PI*2, Math.PI/2, Math.PI/2), shellMat);
+    botShell.scale.set(1.08, 0.72, 1.1); botShell.position.set(0, 1.05, 0); group.add(botShell);
+
+    const face = new THREE.Mesh(new THREE.SphereGeometry(0.75, 20, 16), darkMat);
+    face.scale.set(1.05, 0.85, 0.9); face.position.set(0, 1.12, 0.15); group.add(face);
+
+    [-0.36, 0.36].forEach(x => {
+      const ew = new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 14), eyeWhite);
+      ew.scale.set(0.85, 1.05, 0.6); ew.position.set(x, 1.15, 0.78); group.add(ew);
+      const p = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 8), new THREE.MeshBasicMaterial({ color: 0x000000 }));
+      p.position.set(x, 1.15, 0.92); group.add(p);
+    });
+
+    const tongue = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.14, 0.95), tongueMat);
+    tongue.position.set(0, 0.78, 0.98); tongue.rotation.x = 0.25; group.add(tongue);
+    const tip = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 10), tongueMat);
+    tip.scale.set(1, 0.28, 1); tip.position.set(0, 0.68, 1.42); group.add(tip);
+
+    // Iconic Shell Spikes
+    [[-0.78, 1.68, 0.55, 0.4], [0.78, 1.68, 0.55, -0.4], [-0.85, 0.95, -0.55, 0.9], [0.85, 0.95, -0.55, -0.9]].forEach(([x,y,z,rz]) => {
+      const spike = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.58, 10), shellMat);
+      spike.position.set(x,y,z); spike.rotation.z = rz; group.add(spike);
+    });
+
+    return group;
+  }
+
+  // 4. MANTINE
+  function buildMantine3D() {
+    const group = new THREE.Group();
+    const navyMat = new THREE.MeshStandardMaterial({ color: 0x1e3a78, roughness: 0.35 });
+    const lightMat = new THREE.MeshStandardMaterial({ color: 0xcbd5f0, roughness: 0.4 });
+    const remoraMat = new THREE.MeshStandardMaterial({ color: 0x8ea4b8, roughness: 0.4 });
+
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.95, 22, 16), lightMat);
+    body.scale.set(1.25, 0.48, 1.1); body.position.set(0, 1.38, 0); group.add(body);
+
+    const back = new THREE.Mesh(new THREE.SphereGeometry(0.94, 22, 16, 0, Math.PI*2, 0, Math.PI/2), navyMat);
+    back.scale.set(1.24, 0.5, 1.08); back.position.set(0, 1.44, 0); group.add(back);
+
+    [-1, 1].forEach(s => {
+      const wing = new THREE.Mesh(new THREE.ConeGeometry(0.85, 1.85, 4), navyMat);
+      wing.scale.set(0.32, 1, 0.95); wing.position.set(s*1.55, 1.42, -0.1);
+      wing.rotation.z = s*-1.35; wing.rotation.y = s*0.25; group.add(wing);
+    });
+
+    // Cephalic antennae horns
+    [-0.42, 0.42].forEach(x => {
+      const horn = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 0.72, 10), navyMat);
+      horn.position.set(x, 1.85, 0.75); horn.rotation.x = 0.5; group.add(horn);
+    });
+
+    // Wide smiling eyes
+    [-0.5, 0.5].forEach(x => {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 10), new THREE.MeshBasicMaterial({ color: 0x0f172a }));
+      eye.position.set(x, 1.48, 0.95); group.add(eye);
+      const shine = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 8), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+      shine.position.set(x, 1.5, 1.05); group.add(shine);
+    });
+
+    // Curved white tail
+    const tCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, 1.25, -0.95), new THREE.Vector3(0, 1.05, -1.65), new THREE.Vector3(0, 1.48, -2.05)
+    ]);
+    group.add(new THREE.Mesh(new THREE.TubeGeometry(tCurve, 14, 0.14, 8, false), lightMat));
+
+    // Mini Remoraid under left wing
+    const remora = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.65, 8), remoraMat);
+    remora.rotation.x = Math.PI/2; remora.position.set(-1.1, 1.08, 0.15); group.add(remora);
+
+    return group;
+  }
+
+  // 5. GOLDEEN
+  function buildGoldeen3D() {
+    const group = new THREE.Group();
+    const whiteMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3, side: THREE.DoubleSide });
+    const orangeMat = new THREE.MeshStandardMaterial({ color: 0xea6835, roughness: 0.35, side: THREE.DoubleSide });
+    const hornMat = new THREE.MeshStandardMaterial({ color: 0xf4ecd8, roughness: 0.3 });
+    const lipMat = new THREE.MeshStandardMaterial({ color: 0xf2a7ba, roughness: 0.35 });
+
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.82, 24, 18), whiteMat);
+    body.scale.set(0.88, 0.88, 1.15); body.position.set(0, 1.28, 0); group.add(body);
+
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.8, 22, 14, 0, Math.PI*2, 0, Math.PI/2.5), orangeMat);
+    cap.scale.set(0.88, 0.9, 1.14); cap.position.set(0, 1.32, 0); group.add(cap);
+
+    const horn = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.72, 14), hornMat);
+    horn.position.set(0, 2.08, 0.42); horn.rotation.x = 0.25; group.add(horn);
+
+    const lips = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.08, 10, 18), lipMat);
+    lips.position.set(0, 1.18, 0.95); group.add(lips);
+
+    [-0.55, 0.55].forEach(x => {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 12), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+      eye.position.set(x, 1.38, 0.62); group.add(eye);
+      const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 10), new THREE.MeshBasicMaterial({ color: 0x0f766e }));
+      pupil.position.set(x*1.08, 1.38, 0.72); group.add(pupil);
+    });
+
+    // Flowing Ruffled Tail Fin
+    const tail = new THREE.Mesh(new THREE.ConeGeometry(0.95, 1.45, 6), whiteMat);
+    tail.scale.set(0.18, 1, 1.1); tail.rotation.x = -Math.PI/2; tail.position.set(0, 1.38, -1.45); group.add(tail);
+    const tailSpot = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.42, 0.62), orangeMat);
+    tailSpot.position.set(0, 1.35, -1.18); group.add(tailSpot);
+
+    // Side Pectoral Fins
+    [-1, 1].forEach(s => {
+      const fin = new THREE.Mesh(new THREE.ConeGeometry(0.45, 1.05, 4), whiteMat);
+      fin.scale.set(0.15, 1, 0.95); fin.position.set(s*0.95, 1.12, 0.15); fin.rotation.z = s*-1.1; group.add(fin);
+    });
+
+    return group;
+  }
+
+  // 6. SQUIRTLE
+  function buildSquirtle3D() {
+    const group = new THREE.Group();
+    const skinMat = new THREE.MeshStandardMaterial({ color: 0x6cb8c9, roughness: 0.4 });
+    const shellMat = new THREE.MeshStandardMaterial({ color: 0xc26c38, roughness: 0.4 });
+    const bellyMat = new THREE.MeshStandardMaterial({ color: 0xf7e38c, roughness: 0.45 });
+    const darkEye = new THREE.MeshBasicMaterial({ color: 0x111827 });
+
+    const belly = new THREE.Mesh(new THREE.SphereGeometry(0.75, 20, 16), bellyMat);
+    belly.scale.set(0.88, 1.05, 0.75); belly.position.set(0, 1.02, 0.12); group.add(belly);
+
+    const shell = new THREE.Mesh(new THREE.SphereGeometry(0.78, 20, 16), shellMat);
+    shell.scale.set(0.92, 1.08, 0.78); shell.position.set(0, 1.05, -0.22); group.add(shell);
+
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.65, 20, 16), skinMat);
+    head.position.set(0, 1.92, 0.1); group.add(head);
+
+    [-0.25, 0.25].forEach(x => {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 12), darkEye);
+      eye.scale.set(0.85, 1.25, 0.5); eye.position.set(x, 1.95, 0.68); group.add(eye);
+      const shine = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 8), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+      shine.position.set(x, 2.02, 0.74); group.add(shine);
+    });
+
+    // Arms & Legs
+    [[-0.78, 1.25, 0.18, 0.6], [0.78, 1.25, 0.18, -0.6]].forEach(([x,y,z,rz]) => {
+      const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.18, 0.65, 10), skinMat);
+      arm.position.set(x,y,z); arm.rotation.z = rz; group.add(arm);
+    });
+    [[-0.38, 0.35, 0.1], [0.38, 0.35, 0.1]].forEach(([x,y,z]) => {
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.2, 0.62, 10), skinMat);
+      leg.position.set(x,y,z); group.add(leg);
+    });
+
+    // Curled Tail
+    const tail = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.16, 10, 18), skinMat);
+    tail.position.set(0, 0.78, -0.82); tail.rotation.y = Math.PI/2; group.add(tail);
+
+    return group;
+  }
+
+  function build3DCharacter(species, gear, mainColor) {
+    let group;
+    if (species === "magikarp") group = buildMagikarp3D(mainColor);
+    else if (species === "tatsugiri") group = buildTatsugiri3D(mainColor);
+    else if (species === "shellder") group = buildShellder3D();
+    else if (species === "mantine") group = buildMantine3D();
+    else if (species === "goldeen") group = buildGoldeen3D();
+    else group = buildSquirtle3D();
+
+    const topY = species === "magikarp" ? 2.75 : (species === "squirtle" ? 2.72 : 2.5);
+    const topZ = species === "tatsugiri" ? -0.35 : 0;
+    if (gear === "siren") {
+      const s = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 0.32, 16), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+      s.position.set(0, topY, topZ); group.add(s);
+    } else if (gear === "shield") {
+      const h = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.06, 12, 32), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+      h.rotation.x = Math.PI / 2; h.position.set(0, topY + 0.05, topZ); group.add(h);
+    } else if (gear === "crown") {
+      const c = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.28, 0.3, 8), new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.8, roughness: 0.2 }));
+      c.position.set(0, topY, topZ); group.add(c);
+    }
+    return group;
+  }
+
+  function rebuild3DAvatars() {
+    scene.remove(p1Avatar, p2Avatar);
+    p1Avatar = build3DCharacter(document.getElementById("p1Model").value, document.getElementById("p1Gear").value, p1Color);
+    p1Avatar.position.copy(P1_POS); p1Avatar.lookAt(P2_POS.x, P1_POS.y, P2_POS.z);
+
+    p2Avatar = build3DCharacter(document.getElementById("p2Model").value, document.getElementById("p2Gear").value, p2Color);
+    p2Avatar.position.copy(P2_POS); p2Avatar.lookAt(P1_POS.x, P2_POS.y, P1_POS.z);
+
+    scene.add(p1Avatar, p2Avatar);
+  }
+
+  function set3DColor(player, hex) {
+    if (player === 1) { p1Color = hex; p1DiscGlow.material.color.setHex(hex); }
+    else { p2Color = hex; p2DiscGlow.material.color.setHex(hex); }
+    rebuild3DAvatars();
+  }
+  rebuild3DAvatars();
+
+  // --- CINEMATIC POKEMON ATTACK CUTAWAY ---
+  let cutawayState = "IDLE", cutawayTimer = 0, currentAttacker = 1;
+  let attackBeam = null, attackRing = null;
+  let targetCamPos = DEFAULT_CAM_POS.clone(), targetCamLook = DEFAULT_CAM_LOOK.clone();
+  let defenderBlinkTimer = 0, onAttackComplete = null, activeTypeInt = null;
+  const orbitTarget = DEFAULT_CAM_LOOK.clone();
+  const initialOffset = DEFAULT_CAM_POS.clone().sub(orbitTarget);
+  let orbitDistance = initialOffset.length();
+  let orbitYaw = Math.atan2(initialOffset.x, initialOffset.z);
+  let orbitPitch = Math.asin(initialOffset.y / orbitDistance);
+  let dragPointerId = null, lastPointerX = 0, lastPointerY = 0;
+
+  function applyOrbitView() {
+    const horizontal = orbitDistance * Math.cos(orbitPitch);
+    targetCamPos.set(
+      orbitTarget.x + horizontal * Math.sin(orbitYaw),
+      orbitTarget.y + orbitDistance * Math.sin(orbitPitch),
+      orbitTarget.z + horizontal * Math.cos(orbitYaw)
+    );
+    targetCamLook.copy(orbitTarget);
+  }
+
+  canvas.addEventListener("pointerdown", (event) => {
+    if (cutawayState !== "IDLE" || event.button !== 0) return;
+    dragPointerId = event.pointerId;
+    lastPointerX = event.clientX;
+    lastPointerY = event.clientY;
+    canvas.setPointerCapture(event.pointerId);
+  });
+  canvas.addEventListener("pointermove", (event) => {
+    if (event.pointerId !== dragPointerId || cutawayState !== "IDLE") return;
+    orbitYaw -= (event.clientX - lastPointerX) * 0.008;
+    orbitPitch = THREE.MathUtils.clamp(orbitPitch + (event.clientY - lastPointerY) * 0.006, -0.05, 1.05);
+    lastPointerX = event.clientX;
+    lastPointerY = event.clientY;
+    applyOrbitView();
+  });
+  function stopCameraDrag(event) {
+    if (event.pointerId === dragPointerId) dragPointerId = null;
+  }
+  canvas.addEventListener("pointerup", stopCameraDrag);
+  canvas.addEventListener("pointercancel", stopCameraDrag);
+  canvas.addEventListener("wheel", (event) => {
+    if (cutawayState !== "IDLE") return;
+    event.preventDefault();
+    orbitDistance = THREE.MathUtils.clamp(orbitDistance + event.deltaY * 0.01, 4.5, 13);
+    applyOrbitView();
+  }, { passive: false });
+  document.getElementById("cameraReset").addEventListener("click", () => {
+    orbitDistance = initialOffset.length();
+    orbitYaw = Math.atan2(initialOffset.x, initialOffset.z);
+    orbitPitch = Math.asin(initialOffset.y / orbitDistance);
+    applyOrbitView();
+  });
+
+  function triggerPokemonCutaway(attacker, moveName, lawRef, callback) {
+    currentAttacker = attacker; onAttackComplete = callback;
+    cutawayState = "ZOOM_ATTACKER"; cutawayTimer = 0;
+
+    const attackerName = attacker === 1
+      ? (document.getElementById("p1Name").value.trim() || "PLAYER 1")
+      : (document.getElementById("p2Name").value.trim() || "PLAYER 2");
+
+    const textbox = document.getElementById("pkmnTextbox");
+    const dialogEl = document.getElementById("pkmnDialogText");
+    document.getElementById("pkmnLawBadge").textContent = lawRef;
+    textbox.style.display = "flex";
+
+    if (activeTypeInt) clearInterval(activeTypeInt);
+    const fullMsg = `${attackerName.toUpperCase()} used ${moveName}!\nIt's super effective!`;
+    dialogEl.textContent = "";
+    let charIdx = 0;
+    activeTypeInt = setInterval(() => {
+      if (charIdx < fullMsg.length) { dialogEl.textContent += fullMsg.charAt(charIdx); charIdx++; }
+      else clearInterval(activeTypeInt);
+    }, 22);
+
+    if (attacker === 1) { targetCamPos.set(-3.8, 2.5, 4.3); targetCamLook.set(2.4, 1.3, -2.2); }
+    else { targetCamPos.set(4.0, 2.5, -4.4); targetCamLook.set(-2.2, 1.3, 2.0); }
+
+    const startPos = (attacker === 1 ? P1_POS : P2_POS).clone().add(new THREE.Vector3(0, 1.2, 0));
+    const beamColor = attacker === 1 ? p1Color : p2Color;
+
+    attackBeam = new THREE.Mesh(new THREE.SphereGeometry(0.48, 20, 20), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+    attackBeam.add(new THREE.Mesh(new THREE.SphereGeometry(0.75, 16, 16), new THREE.MeshBasicMaterial({ color: beamColor, wireframe: true })));
+    attackBeam.position.copy(startPos); scene.add(attackBeam);
+
+    attackRing = new THREE.Mesh(new THREE.TorusGeometry(0.6, 0.08, 12, 32), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
+    attackRing.position.copy(startPos); attackRing.lookAt(attacker === 1 ? P2_POS : P1_POS); scene.add(attackRing);
+  }
+
+  const clock = new THREE.Clock();
+  function animate() {
+    requestAnimationFrame(animate);
+    const dt = clock.getDelta(), t = clock.getElapsedTime();
+
+    p1Avatar.position.y = P1_POS.y + Math.abs(Math.sin(t * 3.8)) * 0.14;
+    p2Avatar.position.y = P2_POS.y + Math.abs(Math.sin(t * 3.2 + 1.4)) * 0.1;
+
+    camera.position.lerp(targetCamPos, 0.12);
+    camera.lookAt(targetCamLook);
+
+    if (cutawayState !== "IDLE") {
+      cutawayTimer += dt;
+      const startPos = (currentAttacker === 1 ? P1_POS : P2_POS).clone().add(new THREE.Vector3(0, 1.2, 0));
+      const endPos = (currentAttacker === 1 ? P2_POS : P1_POS).clone().add(new THREE.Vector3(0, 1.2, 0));
+      const attackerMesh = currentAttacker === 1 ? p1Avatar : p2Avatar;
+
+      if (cutawayState === "ZOOM_ATTACKER") {
+        attackerMesh.position.lerp(endPos, 0.06);
+        if (cutawayTimer > 0.35) {
+          attackerMesh.position.copy(currentAttacker === 1 ? P1_POS : P2_POS);
+          cutawayState = "BEAM_FLY"; cutawayTimer = 0;
+        }
+      } else if (cutawayState === "BEAM_FLY") {
+        const progress = Math.min(1, cutawayTimer / 0.45);
+        if (attackBeam) { attackBeam.position.lerpVectors(startPos, endPos, progress); attackBeam.rotation.y += 0.25; }
+        if (attackRing) { attackRing.position.lerpVectors(startPos, endPos, progress * 0.85); attackRing.scale.setScalar(1 + progress * 1.5); }
+
+        if (progress >= 1) {
+          if (attackBeam) { scene.remove(attackBeam); attackBeam = null; }
+          if (attackRing) { scene.remove(attackRing); attackRing = null; }
+          const flash = document.getElementById("hitFlash");
+          flash.style.opacity = "0.85"; setTimeout(() => { flash.style.opacity = "0"; }, 90);
+          defenderBlinkTimer = 0.65; cutawayState = "IMPACT_SHAKE"; cutawayTimer = 0;
+          if (onAttackComplete) { onAttackComplete(); onAttackComplete = null; }
+        }
+      } else if (cutawayState === "IMPACT_SHAKE") {
+        if (cutawayTimer < 0.45) {
+          camera.position.x += (Math.random() - 0.5) * 0.45;
+          camera.position.y += (Math.random() - 0.5) * 0.45;
+        }
+        if (cutawayTimer > 2.4) {
+          cutawayState = "IDLE"; applyOrbitView();
+          document.getElementById("pkmnTextbox").style.display = "none";
+        }
+      }
+    }
+
+    if (defenderBlinkTimer > 0) {
+      defenderBlinkTimer -= dt;
+      const defMesh = currentAttacker === 1 ? p2Avatar : p1Avatar;
+      defMesh.visible = Math.floor(defenderBlinkTimer * 24) % 2 === 0;
+      if (defenderBlinkTimer <= 0) defMesh.visible = true;
+    }
+
+    renderer.render(scene, camera);
+  }
+  animate();
+
+  // --- GAME STATE ---
+  let battleStarted = false, p1Hp = 5, p2Hp = 5, currentRound = 0, roundLocked = false;
+  let p1Stunned = false, p2Stunned = false, p1Choices = [], p2Choices = [];
+
+  function enterBattle() {
+    if (battleStarted) return;
+    battleStarted = true;
+    document.getElementById("customPanel").style.display = "none";
+    document.getElementById("pkmnHud").style.display = "block";
+    document.getElementById("battlePanel").style.display = "block";
+    document.getElementById("topTimer").textContent = "⚔️ 5 HP BATTLE";
+    document.getElementById("topTimer").style.background = "#2563eb";
+    document.getElementById("hudP1Name").textContent = (document.getElementById("p1Name").value.trim() || "MAGIKARP").toUpperCase();
+    document.getElementById("hudP2Name").textContent = (document.getElementById("p2Name").value.trim() || "TATSUGIRI").toUpperCase();
+    questions.sort(() => Math.random() - 0.5);
+    loadRound();
+  }
+
+  function loadRound() {
+    if (currentRound >= questions.length) currentRound = 0;
+    roundLocked = false; p1Stunned = false; p2Stunned = false;
+    document.getElementById("p1Stun").textContent = ""; document.getElementById("p2Stun").textContent = "";
+
+    const qObj = questions[currentRound];
+    document.getElementById("qTitle").textContent = `ROUND ${currentRound + 1} — FASTEST CORRECT ANSWER ATTACKS FIRST!`;
+    document.getElementById("qText").textContent = qObj.q;
+
+    p1Choices = [...qObj.options].sort(() => Math.random() - 0.5);
+    p2Choices = [...qObj.options].sort(() => Math.random() - 0.5);
+    if (JSON.stringify(p1Choices) === JSON.stringify(p2Choices)) p2Choices.reverse();
+
+    const k1 = ["1","2","3","4"], k2 = ["7","8","9","0"];
+    document.getElementById("p1Deck").innerHTML = p1Choices.map((o,i) => `<button class="ans-btn" onclick="handleAnswer(1,${i})"><span class="key-cap">${k1[i]}</span><span>${o}</span></button>`).join("");
+    document.getElementById("p2Deck").innerHTML = p2Choices.map((o,i) => `<button class="ans-btn" onclick="handleAnswer(2,${i})"><span class="key-cap">${k2[i]}</span><span>${o}</span></button>`).join("");
+  }
+
+  function handleAnswer(player, idx) {
+    if (roundLocked || (player === 1 && p1Stunned) || (player === 2 && p2Stunned)) return;
+    const qObj = questions[currentRound];
+    const picked = player === 1 ? p1Choices[idx] : p2Choices[idx];
+
+    if (picked === qObj.correct) {
+      roundLocked = true;
+      document.querySelectorAll(".ans-btn").forEach(b => b.disabled = true);
+      const moveName = player === 1 ? document.getElementById("p1Move").value : document.getElementById("p2Move").value;
+
+      triggerPokemonCutaway(player, moveName, qObj.ref, () => {
+        if (player === 1) { p2Hp = Math.max(0, p2Hp - 1); updateHp(2, p2Hp); }
+        else { p1Hp = Math.max(0, p1Hp - 1); updateHp(1, p1Hp); }
+        if (p1Hp === 0 || p2Hp === 0) setTimeout(() => endGame(player), 2500);
+        else { currentRound++; setTimeout(loadRound, 2500); }
+      });
+    } else {
+      if (player === 1) {
+        p1Stunned = true; document.getElementById("p1Stun").textContent = "❌ WRONG! Stunned 1.5s!";
+        setTimeout(() => { p1Stunned = false; document.getElementById("p1Stun").textContent = ""; }, 1500);
+      } else {
+        p2Stunned = true; document.getElementById("p2Stun").textContent = "❌ WRONG! Stunned 1.5s!";
+        setTimeout(() => { p2Stunned = false; document.getElementById("p2Stun").textContent = ""; }, 1500);
+      }
+    }
+  }
+
+  function updateHp(player, hp) {
+    const bar = document.getElementById(player === 1 ? "p1HpBar" : "p2HpBar");
+    bar.style.width = `${(hp / 5) * 100}%`;
+    bar.style.background = hp <= 1 ? "#ef4444" : (hp <= 3 ? "#facc15" : "#22c55e");
+    document.getElementById(player === 1 ? "p1HpTxt" : "p2HpTxt").textContent = `${hp} / 5`;
+  }
+
+  function endGame(winner) {
+    document.getElementById("battlePanel").style.display = "none";
+    document.getElementById("pkmnTextbox").style.display = "none";
+    document.getElementById("winnerPanel").style.display = "block";
+    const name = winner === 1 ? document.getElementById("hudP1Name").textContent : document.getElementById("hudP2Name").textContent;
+    document.getElementById("winHeadline").textContent = `🏆 ${name} WINS THE AQUATIC BATTLE!`;
+    document.getElementById("winDesc").textContent = "Mastered Aquatic Medicine: Fish Tranquilization, Anesthesia & Euthanasia, plus Fish Fungal Diseases (Saprolegniasis, Branchiomycosis, and EUS)!";
+  }
+
+  document.addEventListener("keydown", (e) => {
+    if (!battleStarted) return;
+    const m1 = { "1":0, "2":1, "3":2, "4":3 }, m2 = { "7":0, "8":1, "9":2, "0":3 };
+    if (e.key in m1) handleAnswer(1, m1[e.key]);
+    if (e.key in m2) handleAnswer(2, m2[e.key]);
+  });
+
+  window.addEventListener("resize", () => {
+    const w = document.getElementById("viewportWrap");
+    camera.aspect = w.clientWidth / w.clientHeight; camera.updateProjectionMatrix();
+    renderer.setSize(w.clientWidth, w.clientHeight);
+  });
+</script>
+</body>
+</html>
