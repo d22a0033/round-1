@@ -24,12 +24,14 @@
     .arena-hint { padding: 7px 10px; border-radius: 8px; background: rgba(15, 23, 42, 0.82); color: #e2e8f0; font-size: 0.72rem; }
     .camera-reset { border: 1px solid #7dd3fc; border-radius: 8px; padding: 7px 10px; background: #0c4a6e; color: #fff; font-weight: 700; cursor: pointer; }
     .camera-reset:hover { background: #0369a1; }
+    .music-toggle { border: 1px solid #a7f3d0; border-radius: 8px; padding: 7px 10px; background: #065f46; color: #fff; font-weight: 700; cursor: pointer; }
+    .music-toggle:hover { background: #047857; }
     #threeCanvas { cursor: grab; touch-action: none; }
     #threeCanvas:active { cursor: grabbing; }
     @media (max-width: 560px) {
       .arena-controls { top: 8px; right: 8px; gap: 5px; }
       .arena-hint { max-width: 145px; font-size: 0.62rem; }
-      .camera-reset { padding: 6px 8px; font-size: 0.7rem; }
+      .camera-reset, .music-toggle { padding: 6px 8px; font-size: 0.7rem; }
     }
 
     /* Gen-4 Pokémon Style Floating HP Plates */
@@ -44,8 +46,12 @@
       width: 265px;
       box-shadow: 0 6px 0 #0f172a, 0 10px 20px rgba(0,0,0,0.6);
     }
-    .plate-top-left { top: 18px; left: 18px; }
-    .plate-bottom-right { bottom: 96px; right: 18px; }
+    .plate-top-left, .plate-bottom-right {
+      left: 0;
+      top: 0;
+      width: min(265px, calc(100% - 16px));
+      transform: translate(-50%, -100%);
+    }
 
     .pkmn-row { display: flex; justify-content: space-between; align-items: center; font-family: 'Press Start 2P', monospace; font-size: 0.68rem; margin-bottom: 6px; color: #0f172a; }
     .hp-shell { background: #334155; padding: 3px; border-radius: 6px; display: flex; align-items: center; gap: 6px; }
@@ -144,6 +150,7 @@
     <div class="arena-controls">
       <span class="arena-hint">Drag to rotate · Scroll to zoom</span>
       <button class="camera-reset" id="cameraReset" type="button">Reset view</button>
+      <button class="music-toggle" id="musicToggle" type="button" aria-pressed="false">♫ Music: Off</button>
     </div>
     <div class="hit-flash" id="hitFlash"></div>
     
@@ -714,6 +721,8 @@
   let attackBeam = null, attackRing = null;
   let targetCamPos = DEFAULT_CAM_POS.clone(), targetCamLook = DEFAULT_CAM_LOOK.clone();
   let defenderBlinkTimer = 0, onAttackComplete = null, activeTypeInt = null;
+  let gameFinished = false, victoryWinner = 0;
+  let p1VictoryRotation = 0, p2VictoryRotation = 0;
   const orbitTarget = DEFAULT_CAM_LOOK.clone();
   const initialOffset = DEFAULT_CAM_POS.clone().sub(orbitTarget);
   let orbitDistance = initialOffset.length();
@@ -764,6 +773,85 @@
     applyOrbitView();
   });
 
+  function positionPokemonHud() {
+    const hud = document.getElementById("pkmnHud");
+    if (hud.style.display === "none") return;
+
+    camera.updateMatrixWorld();
+    const viewport = document.getElementById("viewportWrap");
+    const dialogue = document.getElementById("pkmnTextbox");
+    const dialogueHeight = dialogue.style.display === "flex" ? dialogue.offsetHeight + 12 : 8;
+    const entries = [
+      { plate: document.querySelector(".plate-top-left"), avatar: p2Avatar },
+      { plate: document.querySelector(".plate-bottom-right"), avatar: p1Avatar }
+    ];
+
+    entries.forEach(({ plate, avatar }) => {
+      const anchor = avatar.position.clone().add(new THREE.Vector3(0, 3.05, 0));
+      anchor.project(camera);
+      const halfWidth = plate.offsetWidth / 2;
+      const x = THREE.MathUtils.clamp((anchor.x + 1) * viewport.clientWidth / 2, halfWidth + 8, viewport.clientWidth - halfWidth - 8);
+      const yMax = Math.max(plate.offsetHeight + 8, viewport.clientHeight - dialogueHeight);
+      const y = THREE.MathUtils.clamp((1 - anchor.y) * viewport.clientHeight / 2, plate.offsetHeight + 8, yMax);
+      plate.style.left = `${x}px`;
+      plate.style.top = `${y}px`;
+      plate.style.visibility = anchor.z < -1 || anchor.z > 1 ? "hidden" : "visible";
+    });
+  }
+
+  let musicContext = null, musicMaster = null, musicVoices = [], musicTimer = null, musicEnabled = false;
+  const ambientChords = [
+    [110, 164.81, 220], [82.41, 123.47, 164.81],
+    [98, 146.83, 196], [73.42, 110, 146.83]
+  ];
+  let ambientChordIndex = 0;
+
+  function setMusicEnabled(enabled) {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) return;
+
+    if (!musicContext) {
+      musicContext = new AudioContextClass();
+      const filter = musicContext.createBiquadFilter();
+      filter.type = "lowpass";
+      filter.frequency.value = 650;
+      musicMaster = musicContext.createGain();
+      musicMaster.gain.value = 0;
+      filter.connect(musicMaster);
+      musicMaster.connect(musicContext.destination);
+
+      musicVoices = [0, 1, 2].map((index) => {
+        const oscillator = musicContext.createOscillator();
+        const voiceGain = musicContext.createGain();
+        oscillator.type = "sine";
+        oscillator.frequency.value = ambientChords[0][index];
+        voiceGain.gain.value = index === 0 ? 0.22 : 0.12;
+        oscillator.connect(voiceGain);
+        voiceGain.connect(filter);
+        oscillator.start();
+        return oscillator;
+      });
+    }
+
+    musicEnabled = enabled;
+    musicContext.resume();
+    musicMaster.gain.cancelScheduledValues(musicContext.currentTime);
+    musicMaster.gain.setTargetAtTime(enabled ? 0.18 : 0, musicContext.currentTime, 0.8);
+    if (enabled && !musicTimer) {
+      musicTimer = setInterval(() => {
+        ambientChordIndex = (ambientChordIndex + 1) % ambientChords.length;
+        ambientChords[ambientChordIndex].forEach((frequency, index) => {
+          musicVoices[index].frequency.setTargetAtTime(frequency, musicContext.currentTime, 1.2);
+        });
+      }, 5000);
+    }
+    const musicButton = document.getElementById("musicToggle");
+    musicButton.textContent = enabled ? "♫ Music: On" : "♫ Music: Off";
+    musicButton.setAttribute("aria-pressed", String(enabled));
+  }
+
+  document.getElementById("musicToggle").addEventListener("click", () => setMusicEnabled(!musicEnabled));
+
   function triggerPokemonCutaway(attacker, moveName, lawRef, callback) {
     currentAttacker = attacker; onAttackComplete = callback;
     cutawayState = "ZOOM_ATTACKER"; cutawayTimer = 0;
@@ -805,11 +893,27 @@
     requestAnimationFrame(animate);
     const dt = clock.getDelta(), t = clock.getElapsedTime();
 
-    p1Avatar.position.y = P1_POS.y + Math.abs(Math.sin(t * 3.8)) * 0.14;
-    p2Avatar.position.y = P2_POS.y + Math.abs(Math.sin(t * 3.2 + 1.4)) * 0.1;
+    if (gameFinished) {
+      const winner = victoryWinner === 1 ? p1Avatar : p2Avatar;
+      const loser = victoryWinner === 1 ? p2Avatar : p1Avatar;
+      const winnerBaseY = victoryWinner === 1 ? P1_POS.y : P2_POS.y;
+      const loserBaseY = victoryWinner === 1 ? P2_POS.y : P1_POS.y;
+      const winnerBaseRotation = victoryWinner === 1 ? p1VictoryRotation : p2VictoryRotation;
+      const loserBaseRotation = victoryWinner === 1 ? p2VictoryRotation : p1VictoryRotation;
+      winner.position.y = winnerBaseY + Math.abs(Math.sin(t * 5)) * 0.48;
+      winner.rotation.y = winnerBaseRotation + Math.sin(t * 2.5) * 0.16;
+      winner.rotation.z = Math.sin(t * 4) * 0.09;
+      loser.position.y = loserBaseY + Math.abs(Math.sin(t * 2.8)) * 0.08;
+      loser.rotation.y = loserBaseRotation + Math.sin(t * 1.8) * 0.08;
+      loser.rotation.z = Math.sin(t * 2.5) * 0.04;
+    } else {
+      p1Avatar.position.y = P1_POS.y + Math.abs(Math.sin(t * 3.8)) * 0.14;
+      p2Avatar.position.y = P2_POS.y + Math.abs(Math.sin(t * 3.2 + 1.4)) * 0.1;
+    }
 
     camera.position.lerp(targetCamPos, 0.12);
     camera.lookAt(targetCamLook);
+    positionPokemonHud();
 
     if (cutawayState !== "IDLE") {
       cutawayTimer += dt;
@@ -841,7 +945,7 @@
           camera.position.x += (Math.random() - 0.5) * 0.45;
           camera.position.y += (Math.random() - 0.5) * 0.45;
         }
-        if (cutawayTimer > 2.4) {
+        if (cutawayTimer > 8) {
           cutawayState = "IDLE"; applyOrbitView();
           document.getElementById("pkmnTextbox").style.display = "none";
         }
@@ -871,6 +975,7 @@
     document.getElementById("battlePanel").style.display = "block";
     document.getElementById("topTimer").textContent = "⚔️ 5 HP BATTLE";
     document.getElementById("topTimer").style.background = "#2563eb";
+    setMusicEnabled(true);
     document.getElementById("hudP1Name").textContent = (document.getElementById("p1Name").value.trim() || "MAGIKARP").toUpperCase();
     document.getElementById("hudP2Name").textContent = (document.getElementById("p2Name").value.trim() || "TATSUGIRI").toUpperCase();
     questions.sort(() => Math.random() - 0.5);
@@ -908,8 +1013,8 @@
       triggerPokemonCutaway(player, moveName, qObj.ref, () => {
         if (player === 1) { p2Hp = Math.max(0, p2Hp - 1); updateHp(2, p2Hp); }
         else { p1Hp = Math.max(0, p1Hp - 1); updateHp(1, p1Hp); }
-        if (p1Hp === 0 || p2Hp === 0) setTimeout(() => endGame(player), 2500);
-        else { currentRound++; setTimeout(loadRound, 2500); }
+        if (p1Hp === 0 || p2Hp === 0) setTimeout(() => endGame(player), 8000);
+        else { currentRound++; setTimeout(loadRound, 8000); }
       });
     } else {
       if (player === 1) {
@@ -930,6 +1035,10 @@
   }
 
   function endGame(winner) {
+    gameFinished = true;
+    victoryWinner = winner;
+    p1VictoryRotation = p1Avatar.rotation.y;
+    p2VictoryRotation = p2Avatar.rotation.y;
     document.getElementById("battlePanel").style.display = "none";
     document.getElementById("pkmnTextbox").style.display = "none";
     document.getElementById("winnerPanel").style.display = "block";
@@ -938,11 +1047,23 @@
     document.getElementById("winDesc").textContent = "Mastered Aquatic Medicine: Fish Tranquilization, Anesthesia & Euthanasia, plus Fish Fungal Diseases (Saprolegniasis, Branchiomycosis, and EUS)!";
   }
 
-  document.addEventListener("keydown", (e) => {
-    if (!battleStarted) return;
-    const m1 = { "1":0, "2":1, "3":2, "4":3 }, m2 = { "7":0, "8":1, "9":2, "0":3 };
-    if (e.key in m1) handleAnswer(1, m1[e.key]);
-    if (e.key in m2) handleAnswer(2, m2[e.key]);
+  window.addEventListener("keydown", (e) => {
+    if (!battleStarted || e.repeat) return;
+
+    const key = e.key;
+    const code = e.code;
+    const p1Keys = { "1": 0, "2": 1, "3": 2, "4": 3 };
+    const p2Keys = { "7": 0, "8": 1, "9": 2, "0": 3 };
+    const p1Index = p1Keys[key] ?? ({ Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3, Numpad1: 0, Numpad2: 1, Numpad3: 2, Numpad4: 3 }[code]);
+    const p2Index = p2Keys[key] ?? ({ Digit7: 0, Digit8: 1, Digit9: 2, Digit0: 3, Numpad7: 0, Numpad8: 1, Numpad9: 2, Numpad0: 3 }[code]);
+
+    if (p1Index !== undefined) {
+      e.preventDefault();
+      handleAnswer(1, p1Index);
+    } else if (p2Index !== undefined) {
+      e.preventDefault();
+      handleAnswer(2, p2Index);
+    }
   });
 
   window.addEventListener("resize", () => {
